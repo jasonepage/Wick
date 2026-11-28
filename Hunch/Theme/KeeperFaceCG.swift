@@ -25,9 +25,10 @@ nonisolated enum KeeperFaceCG {
         KeeperFlameGeometry.path(bend: bend, tip: tip)
     }
 
-    /// The inner flame (lighter core), in viewBox units. Same as KeeperPlateShape.
-    static func platePath(bend: KeeperFlameBend) -> CGPath {
-        KeeperFlameGeometry.path(bend: bend, tip: KeeperTip(dx: 0, dy: 0, sharp: 1), scale: 0.55, shiftY: -8)
+    /// His hair (the lighter inner flame), in viewBox units. Same as
+    /// KeeperHairShape; fill it even-odd.
+    static func hairPath(time: Double, style: KeeperHair.Style, flicker: Double) -> CGPath {
+        KeeperHair.path(t: time, style: style, flicker: flicker)
     }
 
     static func cgColor(_ c: KeeperRGB, _ alpha: CGFloat = 1) -> CGColor {
@@ -42,14 +43,12 @@ nonisolated enum KeeperFaceCG {
     /// `glowBlur` is in OUTPUT pixels, because CoreGraphics shadows ignore the
     /// current transform.
     static func drawWick(in ctx: CGContext, face: KeeperFace, closure: [Double], color: KeeperRGB,
-                         flicker: Double, glowBlur: CGFloat, glowAlpha: CGFloat) {
+                         flicker: Double, glowBlur: CGFloat, glowAlpha: CGFloat,
+                         hairTime: Double = 0, hairStyle: KeeperHair.Style = KeeperHair.idle) {
         let bias = (flicker - 0.5) * KeeperFaces.lean
         let outerBend = KeeperFlameBend(mainTip: bias, mainMid: bias * 0.42,
                                         secondaryTip: -bias * 0.34, secondaryMid: -bias * 0.14,
                                         valley: 0, thirdTip: 0, thirdMid: 0, split: 0)
-        let coreBend = KeeperFlameBend(mainTip: bias * 0.55, mainMid: bias * 0.22,
-                                       secondaryTip: -bias * 0.18, secondaryMid: -bias * 0.08,
-                                       valley: 0, thirdTip: 0, thirdMid: 0, split: 0)
         let flame: CGPath = flamePath(bend: outerBend, tip: face.tip)
 
         // Glow: a soft shadow of the flame in its own colour.
@@ -74,10 +73,10 @@ nonisolated enum KeeperFaceCG {
         }
         ctx.restoreGState()
 
-        // The inner flame: one tone step lighter (white at 22%).
-        ctx.addPath(platePath(bend: coreBend))
+        // His hair: the fire cycle, one tone step lighter (white at 22%).
+        ctx.addPath(hairPath(time: hairTime, style: hairStyle, flicker: flicker))
         ctx.setFillColor(cgColor(lighten(color, 0.22)))
-        ctx.fillPath()
+        ctx.fillPath(using: .evenOdd)
 
         // The face, in the art's own units (see KeeperFaces.k).
         ctx.saveGState()

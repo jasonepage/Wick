@@ -83,6 +83,18 @@ enum KeeperMood: Equatable {
         case .boiling, .celebrating: return (2.0, 1.15, 1, 0.18)
         }
     }
+
+    /// How fast and wild his hair's fire cycle runs (KeeperHair.swift).
+    var hairStyle: KeeperHair.Style {
+        switch self {
+        case .idle, .thinking:         return KeeperHair.idle
+        case .freezing, .defeated, .unamused: return KeeperHair.freezing
+        case .cold:                    return KeeperHair.cold
+        case .warm:                    return KeeperHair.warm
+        case .hot:                     return KeeperHair.hot
+        case .boiling, .celebrating:   return KeeperHair.boiling
+        }
+    }
 }
 
 extension KeeperMood {
@@ -227,14 +239,7 @@ struct KeeperView: View {
         let outerBend = KeeperFlameWave.at(time: t, amplitude: wave.amplitude, frequency: wave.frequency,
                                            splitMax: wave.splitMax, splitThreshold: wave.splitThreshold,
                                            flicker: flick, reduceMotion: reduceMotion)
-        // The core sways wider than the outside and never splits a third tip
-        // (on the small core it reads as a boxy second part in his hair).
-        let coreBend = KeeperFlameWave.at(time: t, amplitude: wave.amplitude, frequency: wave.frequency,
-                                          flicker: flick, reduceMotion: reduceMotion, lagCycles: 1.0 / 3.0,
-                                          swing: KeeperFlameWave.coreSwing(amplitude: wave.amplitude,
-                                                                           reduceMotion: reduceMotion))
-
-        return keeperBody(outerBend: outerBend, coreBend: coreBend, face: face, motion: m)
+        return keeperBody(outerBend: outerBend, hairTime: t, flicker: flick, face: face, motion: m)
             .scaleEffect(x: sx, y: sy, anchor: .bottom)
             .rotationEffect(.degrees(m.rot), anchor: .bottom)
             .offset(x: CGFloat(m.x) * size, y: CGFloat(m.y) * size)
@@ -301,7 +306,7 @@ struct KeeperView: View {
 
     // MARK: Body
 
-    private func keeperBody(outerBend: KeeperFlameBend, coreBend: KeeperFlameBend,
+    private func keeperBody(outerBend: KeeperFlameBend, hairTime: Double, flicker: Double,
                             face: KeeperFaceAnimator.Frame, motion m: WickMotion.Motion) -> some View {
         // 3.8: live accents on the face (pupils, brows, lids, tip) and a
         // colour that travels up the flame, bottom first.
@@ -330,9 +335,10 @@ struct KeeperView: View {
                     )
                 )
 
-            // Inner flame: one tone step lighter than the body.
-            KeeperPlateShape(bend: coreBend)
-                .fill(KeeperFaces.plateRGB(face.color).color)
+            // His hair: the three-tongue fire cycle (KeeperHair.swift), one
+            // tone step lighter than the body.
+            KeeperHairShape(time: hairTime, style: mood.hairStyle, flicker: flicker, reduceMotion: reduceMotion)
+                .fill(KeeperFaces.plateRGB(face.color).color, style: FillStyle(eoFill: true))
 
             // The face: brows, heavy lids, under-eye bags, eyes, mouth
             KeeperFaceCanvas(face: f, closure: closure, color: face.color)

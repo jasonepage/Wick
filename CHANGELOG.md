@@ -32,10 +32,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   waves, wider and faster as the hunt heats up (calm when cold, wild when
   boiling), and the hot core trails the outside by a third of a beat. At Hot
   and above, a third tip now and then splits off the main tip and melts back
-  in, built into the one flame outline (no extra shape on top). The lighter
-  inner flame (the part in his hair) sways side to side in every mood, even
-  calm purple Wick, so it never sits still as a fixed side part. Same math on
+  in, built into the one flame outline (no extra shape on top). Same math on
   web and iOS. Reduce Motion keeps him calm with no split.
+- **Wick's hair is real fire.** The lighter inner flame on his head is now
+  three tongues of fire animated the way effects animators draw flames: each
+  tongue grows, bends as a wave runs up it from base to tip, then its top
+  pinches off as a wisp that rises and burns out while the stem recoils and
+  grows again. Each tongue runs its own cycle and every cycle picks a new
+  height, lean and place, so it never loops visibly and his "part" never sits
+  still. Hotter moods burn faster and wilder. Built as melted distance fields
+  traced each frame (wickhair.ts, KeeperHair.swift), so tongues truly merge
+  and break apart. Reduce Motion shows one still frame.
 - **Clues on the race end screen.** Under the answer, the clues Wick gave
   that race, so a learner sees how each one pointed at the word.
 - **Semantic Arena.** The hidden strategy of a round is now visible, on web

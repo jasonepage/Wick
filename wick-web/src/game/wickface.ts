@@ -13,6 +13,8 @@
 //  Keeper's six faces with the chunky flame they sit on.
 //
 
+import { hairPath } from "./wickhair.ts";
+
 export type RGB = [number, number, number];
 
 // Palette: exact RGB from HunchTheme.Palette (0..1 floats × 255).
@@ -434,8 +436,9 @@ export function innerFlamePath(bend: FlameBend = STILL_FLAME_BEND): string {
   return flameOutlinePath(bend, { dx: 0, dy: 0, sharp: 1 }, 0.55, -8);
 }
 
-/** The inner flame at rest, used by static share art. */
-export const PLATE_PATH = innerFlamePath();
+/** The hair (inner flame) at rest, used by static share art and as the
+ *  first frame. Fill even-odd. */
+export const PLATE_PATH = hairPath(0, "idle", 0.5, true);
 
 /** Which face for the game's state. Solved stays Shocked (he keeps blinking). */
 export function faceFor(o: { mood: Mood; race?: boolean; focus?: boolean }): FaceName {
@@ -781,7 +784,7 @@ export function wickStillMarkup(face: FaceName, color: RGB, id: string, opts: { 
     `</defs>` +
     `<path d="${d}" fill="${bot}" opacity="0.30" filter="url(#soft-${id})" transform="translate(60 124) scale(1.12) translate(-60 -124)"/>` +
     `<path d="${d}" fill="url(#body-${id})"/>` +
-    `<path d="${PLATE_PATH}" fill="${lighten(color, 0.22)}"/>` +
+    `<path d="${PLATE_PATH}" fill="${lighten(color, 0.22)}" fill-rule="evenodd"/>` +
     sparks +
     `<g transform="${FACE_TRANSFORM}">${paths}</g>`;
 }

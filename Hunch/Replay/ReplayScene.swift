@@ -645,6 +645,16 @@ nonisolated final class ReplayScene {
         case idle, thinking, band(ReplayBand), celebrating, defeated
     }
 
+    /// How fast and wild his hair burns for a look (KeeperHair.swift).
+    private func hairStyle(_ look: WickLook) -> KeeperHair.Style {
+        switch look {
+        case .idle, .thinking: return KeeperHair.idle
+        case .defeated:        return KeeperHair.freezing
+        case .celebrating:     return KeeperHair.boiling
+        case .band:            return KeeperHair.warm
+        }
+    }
+
     private func color(of look: WickLook) -> ReplayRGBA {
         switch look {
         case .idle, .thinking: return style.violet
@@ -727,7 +737,8 @@ nonisolated final class ReplayScene {
         ctx.scaleBy(x: unit, y: unit)
         ctx.translateBy(x: -60, y: -124)
         KeeperFaceCG.drawWick(in: ctx, face: face, closure: closure, color: rgb, flicker: flicker,
-                              glowBlur: s * 0.3, glowAlpha: look == .defeated ? 0.1 : 0.6)
+                              glowBlur: s * 0.3, glowAlpha: look == .defeated ? 0.1 : 0.6,
+                              hairTime: t, hairStyle: hairStyle(look))
         ctx.restoreGState()
     }
 

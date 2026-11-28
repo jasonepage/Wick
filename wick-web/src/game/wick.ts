@@ -37,9 +37,10 @@
 //  changes on one platform, change it on the other.
 //
 
+import { hairPath } from "./wickhair.ts";
 import {
   type Mood, type RGB, type FaceName, type FaceP, type TipP, moodFor, moodRGB, lighten, rgb, starPath, PALETTE,
-  type FlameBend, FACES, FACE_TRANSFORM, PLATE_ART, PLATE_PATH, chunkyFlamePath, innerFlamePath, faceDrawList, faceFor, lerpFace, swapBlink, swapMorph,
+  type FlameBend, FACES, FACE_TRANSFORM, PLATE_ART, PLATE_PATH, chunkyFlamePath, faceDrawList, faceFor, lerpFace, swapBlink, swapMorph,
   solveMorph, accentFace,
   SOLVE_DONE, SOLVE_HIT, SOLVE_RM_DONE, solveFace, solveRing, solveScale, solveSparks,
 } from "./wickface.ts";
@@ -86,7 +87,7 @@ const FLAME_AMPLITUDE: Record<WickMood | "cool", number> = {
 };
 
 export function flameBendAt(t: number, mood: WickMood | "cool", flicker = 0.5,
-  reduceMotion = false, lagCycles = 0, swing = 1): FlameBend {
+  reduceMotion = false, lagCycles = 0): FlameBend {
   const amplitudes = FLAME_AMPLITUDE;
   const frequencies: Record<WickMood | "cool", number> = {
     idle: 0.42, freezing: 0.45, cold: 0.55, cool: 0.65, warm: 0.75, hot: 0.92,
@@ -97,7 +98,7 @@ export function flameBendAt(t: number, mood: WickMood | "cool", flicker = 0.5,
   const p = 2 * Math.PI * (t * hz - lagCycles);
   const secondary = p * 1.11 + 2.05;
   const third = p * 0.83 + 4.1;
-  const a = WAVE * rmScale * swing;
+  const a = WAVE * rmScale;
   const bias = (flicker - 0.5) * LEAN;
   const splitWave = Math.sin(2 * Math.PI * (t * 0.24 - lagCycles) + 0.35);
   const splitThreshold = mood === "hot" ? 0.72 : 0.18;
@@ -121,24 +122,11 @@ export function flamePath(t: number, mood: WickMood | "cool", flicker = 0.5,
   return chunkyFlamePath(flameBendAt(t, mood, flicker, reduceMotion), tip);
 }
 
-/** How much wider the hot core sways than the outer flame. The core's top
- *  reads as the part in Wick's hair, so it must keep moving even when he is
- *  calm: every mood sways the core at least CORE_MIN_AMP, and hotter moods a
- *  little more than the outer flame (CORE_SWAY). */
-export const CORE_MIN_AMP = 1.6;
-export const CORE_SWAY = 1.2;
-export function coreSwing(mood: WickMood | "cool", reduceMotion = false): number {
-  const amp = FLAME_AMPLITUDE[mood];
-  return reduceMotion ? 1 : Math.max(CORE_MIN_AMP, amp * CORE_SWAY) / amp;
-}
-
-/** The hot core follows one third of a cycle behind the outer crown, on its
- *  own wider sway (only the wave grows, not the lean). Only the outer flame
- *  splits a third tip: on the small core it reads as a boxy second part. */
+/** The hot core: Wick's hair, a three-tongue fire cycle (wickhair.ts). It
+ *  runs on its own clock, not the outer flame's wave. Fill even-odd. */
 export function coreFlamePath(t: number, mood: WickMood | "cool", flicker = 0.5,
   reduceMotion = false): string {
-  const bend = flameBendAt(t, mood, flicker, reduceMotion, 1 / 3, coreSwing(mood, reduceMotion));
-  return innerFlamePath({ ...bend, split: 0 });
+  return hairPath(t, mood, flicker, reduceMotion);
 }
 
 /** The motion channel `tip` (-1..1) as a flicker (0..1). */
@@ -722,7 +710,7 @@ export function mountWick(host: HTMLElement, opts: WickOptions): Wick {
   });
   const body = svgEl("path", { class: "flame-body", d: d0, fill: `url(#body-${id})` });
   // The inner flame: one tone step lighter than the body (white at 22%).
-  const plate = svgEl("path", { class: "flame-core", d: PLATE_PATH, fill: lighten(color, 0.22) });
+  const plate = svgEl("path", { class: "flame-core", d: PLATE_PATH, fill: lighten(color, 0.22), "fill-rule": "evenodd" });
   const sparkG = svgEl("g", { class: "sparkles", fill: SPARKLE_COLOR });
   // 3.8: the one solved ring, drawn behind him and invisible until the solve.
   const ring = svgEl("circle", { class: "solve-ring", cx: BASE_X, cy: 64, r: 0, fill: "none", "stroke-width": 3, opacity: 0 });

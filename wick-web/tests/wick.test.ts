@@ -6,7 +6,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { poseAt, boilingShake, pokeEnvelope, flameBendAt, flamePath, coreFlamePath, coreSwing, blinkAmount, SIZE } from "../src/game/wick.ts";
+import { poseAt, boilingShake, pokeEnvelope, flameBendAt, flamePath, coreFlamePath, blinkAmount, SIZE } from "../src/game/wick.ts";
 import { FACES, faceFor, faceDrawList, eyeShapes, lerpFace, swapBlink, swapMorph, PALETTE, moodFor } from "../src/game/wickface.ts";
 import { pulseAt } from "../src/game/music.ts";
 
@@ -17,7 +17,7 @@ test("the flame has an asymmetric licking crown, a high tip, and an anchored bas
   assert.ok(d.startsWith("M60 124") && d.endsWith("60 124 Z"));
   assert.ok(d.includes(" 48 4 "), "the dominant lick leans left");
   assert.match(d, / 6[23](?:\.\d)? 24 C6[78](?:\.\d)? 20 7[67](?:\.\d)? 14 8[12](?:\.\d)? 14/, "the shallow valley rises into a shorter second lick");
-  assert.ok(coreFlamePath(0, "idle", 0.5).includes("47") && coreFlamePath(0, "idle", 0.5).includes("53"), "the hot core repeats both licks");
+  assert.ok(coreFlamePath(0, "idle", 0.5).startsWith("M") && coreFlamePath(0, "idle", 0.5).endsWith("Z"), "the hair is a closed outline");
 });
 
 test("the tips bend independently with time and reactions; the base stays put", () => {
@@ -216,16 +216,40 @@ test("share card: 5 to 8 nodes from real guesses, ending green on a solve", () =
   assert.ok(!svg.includes("secret"), "no word on the card");
 });
 
-test("the hot core (the part in his hair) keeps swaying even when Wick is calm", () => {
-  // Where the core's top sits, sampled over a few seconds of idle.
-  const tipX = (d: string): number => {
-    const nums = d.match(/-?\d+(?:\.\d+)?/g)!.map(Number);
-    let best = Infinity, x = 0;
-    for (let i = 0; i + 1 < nums.length; i += 2) if (nums[i + 1]! < best) { best = nums[i + 1]!; x = nums[i]!; }
-    return x;
+test("his hair is a fire cycle: tongues grow, pinch off and rise, never a fixed part", async () => {
+  const { hairTongues, hairLoops, HAIR_GRID } = await import("../src/game/wickhair.ts");
+  for (const mood of ["idle", "warm", "hot", "boiling", "celebrating"]) {
+    // Over a few seconds, the tallest tongue changes, and wisps break free.
+    const tallest = new Set<number>();
+    let pinched = 0;
+    for (let i = 0; i < 400; i++) {
+      const t = i / 60;
+      const ts = hairTongues(t, mood);
+      tallest.add(ts.reduce((b, g, k) => (g.length > ts[b]!.length ? k : b), 0));
+      if (hairLoops(t, mood).length > 1) pinched++;
+      // Everything stays inside the tracing grid, so every loop closes.
+      for (const loop of hairLoops(t, mood)) for (const p of loop) {
+        assert.ok(p.x > HAIR_GRID.x0 && p.x < HAIR_GRID.x1 && p.y > HAIR_GRID.y0 && p.y < HAIR_GRID.y1, `${mood} stays in the grid`);
+      }
+    }
+    assert.ok(tallest.size >= 2, `${mood}: the tallest tongue (his part) moves around`);
+    assert.ok(pinched > 20, `${mood}: tongue tips pinch off into rising wisps`);
+  }
+  // Reduce Motion: one still frame, no wisps.
+  assert.equal(coreFlamePath(0, "boiling", 0.5, true), coreFlamePath(3, "boiling", 0.5, true));
+  assert.equal(hairLoops(1, "boiling", 0.5, true).length, 1);
+});
+
+test("hotter moods run the hair's cycle faster", async () => {
+  const { hairTongues } = await import("../src/game/wickhair.ts");
+  const changes = (mood: string): number => {
+    let n = 0;
+    // Count pinch-offs: a wisp appears where there was none.
+    for (let i = 1; i < 600; i++) {
+      const now = hairTongues(i / 60, mood), before = hairTongues((i - 1) / 60, mood);
+      for (let k = 0; k < 3; k++) if (now[k]!.wr > 0 && before[k]!.wr === 0) n++;
+    }
+    return n;
   };
-  const xs = Array.from({ length: 60 }, (_, i) => tipX(coreFlamePath(i / 20, "idle", 0.5)));
-  assert.ok(Math.max(...xs) - Math.min(...xs) > 4, "the idle part sways side to side, not a fixed side part");
-  assert.ok(coreSwing("idle") > coreSwing("boiling"), "calm moods get the biggest boost");
-  assert.equal(coreSwing("idle", true), 1, "Reduce Motion keeps the core calm");
+  assert.ok(changes("boiling") > changes("idle"), "boiling pinches off tongues more often than calm");
 });

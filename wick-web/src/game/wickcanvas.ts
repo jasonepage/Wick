@@ -82,9 +82,9 @@ export function drawWick(ctx: CanvasRenderingContext2D, a: DrawWickArgs): void {
   ctx.fillStyle = g;
   ctx.fill(flame);
 
-  // A smaller two-lick flame, one tone step hotter than the body.
+  // His hair: the three-tongue fire cycle, one tone step hotter than the body.
   ctx.fillStyle = lighten(cMid, 0.22);
-  ctx.fill(new Path2D(coreFlamePath(a.t, a.mood, pose.flicker, false)));
+  ctx.fill(new Path2D(coreFlamePath(a.t, a.mood, pose.flicker, false)), "evenodd");
 
   // Sparkles (celebrating only).
   if (a.mood === "celebrating" && a.sparks !== false) {
