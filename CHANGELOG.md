@@ -32,7 +32,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   waves, wider and faster as the hunt heats up (calm when cold, wild when
   boiling), and the hot core trails the outside by a third of a beat. At Hot
   and above, a third tip now and then splits off the main tip and melts back
-  in, built into the one flame outline (no extra shape on top). Same math on
+  in, built into the one flame outline (no extra shape on top). The lighter
+  inner flame (the part in his hair) sways side to side in every mood, even
+  calm purple Wick, so it never sits still as a fixed side part. Same math on
   web and iOS. Reduce Motion keeps him calm with no split.
 - **Clues on the race end screen.** Under the answer, the clues Wick gave
   that race, so a learner sees how each one pointed at the word.

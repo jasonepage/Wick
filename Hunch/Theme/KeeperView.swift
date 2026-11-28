@@ -227,9 +227,12 @@ struct KeeperView: View {
         let outerBend = KeeperFlameWave.at(time: t, amplitude: wave.amplitude, frequency: wave.frequency,
                                            splitMax: wave.splitMax, splitThreshold: wave.splitThreshold,
                                            flicker: flick, reduceMotion: reduceMotion)
+        // The core sways wider than the outside and never splits a third tip
+        // (on the small core it reads as a boxy second part in his hair).
         let coreBend = KeeperFlameWave.at(time: t, amplitude: wave.amplitude, frequency: wave.frequency,
-                                          splitMax: wave.splitMax, splitThreshold: wave.splitThreshold,
-                                          flicker: flick, reduceMotion: reduceMotion, lagCycles: 1.0 / 3.0)
+                                          flicker: flick, reduceMotion: reduceMotion, lagCycles: 1.0 / 3.0,
+                                          swing: KeeperFlameWave.coreSwing(amplitude: wave.amplitude,
+                                                                           reduceMotion: reduceMotion))
 
         return keeperBody(outerBend: outerBend, coreBend: coreBend, face: face, motion: m)
             .scaleEffect(x: sx, y: sy, anchor: .bottom)

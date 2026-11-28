@@ -6,7 +6,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { poseAt, boilingShake, pokeEnvelope, flameBendAt, flamePath, coreFlamePath, blinkAmount, SIZE } from "../src/game/wick.ts";
+import { poseAt, boilingShake, pokeEnvelope, flameBendAt, flamePath, coreFlamePath, coreSwing, blinkAmount, SIZE } from "../src/game/wick.ts";
 import { FACES, faceFor, faceDrawList, eyeShapes, lerpFace, swapBlink, swapMorph, PALETTE, moodFor } from "../src/game/wickface.ts";
 import { pulseAt } from "../src/game/music.ts";
 
@@ -214,4 +214,18 @@ test("share card: 5 to 8 nodes from real guesses, ending green on a solve", () =
   assert.match(svg, /Can you turn Wick green\?/);
   assert.ok(svg.includes(wickStillMarkup("sly", PALETTE.solved, "card-s", { sparks: true })), "green Sly Wick with sparks");
   assert.ok(!svg.includes("secret"), "no word on the card");
+});
+
+test("the hot core (the part in his hair) keeps swaying even when Wick is calm", () => {
+  // Where the core's top sits, sampled over a few seconds of idle.
+  const tipX = (d: string): number => {
+    const nums = d.match(/-?\d+(?:\.\d+)?/g)!.map(Number);
+    let best = Infinity, x = 0;
+    for (let i = 0; i + 1 < nums.length; i += 2) if (nums[i + 1]! < best) { best = nums[i + 1]!; x = nums[i]!; }
+    return x;
+  };
+  const xs = Array.from({ length: 60 }, (_, i) => tipX(coreFlamePath(i / 20, "idle", 0.5)));
+  assert.ok(Math.max(...xs) - Math.min(...xs) > 4, "the idle part sways side to side, not a fixed side part");
+  assert.ok(coreSwing("idle") > coreSwing("boiling"), "calm moods get the biggest boost");
+  assert.equal(coreSwing("idle", true), 1, "Reduce Motion keeps the core calm");
 });

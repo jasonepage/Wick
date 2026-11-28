@@ -696,17 +696,26 @@ nonisolated struct KeeperFlameBend: Sendable, Equatable {
 }
 
 nonisolated enum KeeperFlameWave {
+    /// The hot core's top reads as the part in Wick's hair, so it keeps moving
+    /// even when he is calm: every mood sways the core at least `coreMinAmp`,
+    /// and hotter moods a little more than the outer flame (coreSwing on the web).
+    static let coreMinAmp = 1.6
+    static let coreSway = 1.2
+    static func coreSwing(amplitude: Double, reduceMotion: Bool) -> Double {
+        reduceMotion ? 1 : max(coreMinAmp, amplitude * coreSway) / amplitude
+    }
+
     /// The same pure wave as flameBendAt on the web. `lagCycles` lets the hot
     /// core follow the outside by one third of a cycle.
     static func at(time: Double, amplitude: Double, frequency: Double,
                    splitMax: Double = 0, splitThreshold: Double = 0.18, flicker: Double,
-                   reduceMotion: Bool, lagCycles: Double = 0) -> KeeperFlameBend {
+                   reduceMotion: Bool, lagCycles: Double = 0, swing: Double = 1) -> KeeperFlameBend {
         let scale = reduceMotion ? 0.22 : amplitude
         let hz = reduceMotion ? 0.32 : frequency
         let p = 2 * Double.pi * (time * hz - lagCycles)
         let secondary = p * 1.11 + 2.05
         let third = p * 0.83 + 4.1
-        let a = KeeperFaces.wave * scale
+        let a = KeeperFaces.wave * scale * swing
         let bias = (flicker - 0.5) * KeeperFaces.lean
         let splitWave = sin(2 * Double.pi * (time * 0.24 - lagCycles) + 0.35)
         let splitRaw = max(0, (splitWave - splitThreshold) / (1 - splitThreshold))
