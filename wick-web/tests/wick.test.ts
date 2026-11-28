@@ -247,7 +247,7 @@ test("hotter moods run the hair's cycle faster", async () => {
     // Count pinch-offs: a wisp appears where there was none.
     for (let i = 1; i < 600; i++) {
       const now = hairTongues(i / 60, mood), before = hairTongues((i - 1) / 60, mood);
-      for (let k = 0; k < 3; k++) if (now[k]!.wr > 0 && before[k]!.wr === 0) n++;
+      for (let k = 0; k < now.length; k++) if (now[k]!.wr > 0 && before[k]!.wr === 0) n++;
     }
     return n;
   };

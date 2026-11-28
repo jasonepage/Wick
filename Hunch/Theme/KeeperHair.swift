@@ -6,7 +6,8 @@
 //  port of wick-web/src/game/wickhair.ts; keep the two in step.
 //
 //  It is animated the way effects animators draw fire, not as a shape that
-//  sways. Three tongues each live through their own cycle:
+//  sways. Four tongues each live through their own cycle (the two middle
+//  ones are the tallest, so his "part" keeps jumping between them):
 //
 //    1. Grow. The tongue stretches up out of the crown, fast then easing.
 //    2. Lick. A wave runs up the tongue from base to tip, so the tip lags
@@ -16,11 +17,11 @@
 //    4. Rise and burn out. The wisp keeps rising, thins and vanishes.
 //
 //  Each tongue has its own cycle length, and every cycle picks a new height,
-//  lean and place from a seeded random number, so the three never fall into
+//  lean and place from a seeded random number, so the four never fall into
 //  a pattern you can spot and the tallest tongue (where his "part" falls) is
 //  always moving. Hotter moods run the cycles faster, taller and wilder.
 //
-//  The shapes are distance fields melted together (body, three stems, three
+//  The shapes are distance fields melted together (body, four stems, four
 //  wisps) and the outline is traced where the field crosses zero, so tongues
 //  can merge, split and break apart for real. Fill it with the even-odd rule.
 //
@@ -41,13 +42,14 @@ nonisolated enum KeeperHair {
     static let hot = Style(speed: 1.05, reach: 1.0, bend: 1.08, wisp: 1.0)
     static let boiling = Style(speed: 1.35, reach: 1.08, bend: 1.3, wisp: 1.12)
 
-    /// The three tongues: home column, base half width, cycle length (seconds
+    /// The four tongues: home column, base half width, cycle length (seconds
     /// at speed 1), cycle offset, seed, and short and tall lengths.
     struct TongueSpec: Sendable { let x, w, period, offset, seed, short, tall: Double }
     static let specs: [TongueSpec] = [
-        TongueSpec(x: 48.5, w: 8.6, period: 1.9, offset: 0.0, seed: 11, short: 14, tall: 29),
-        TongueSpec(x: 60.5, w: 10, period: 1.55, offset: 0.37, seed: 23, short: 19, tall: 36),
-        TongueSpec(x: 71.5, w: 8.2, period: 2.15, offset: 0.71, seed: 37, short: 13, tall: 27),
+        TongueSpec(x: 45.5, w: 7.4, period: 1.93, offset: 0.0, seed: 11, short: 12, tall: 26),
+        TongueSpec(x: 55, w: 8.6, period: 1.49, offset: 0.37, seed: 23, short: 17, tall: 35),
+        TongueSpec(x: 65, w: 8.4, period: 1.71, offset: 0.62, seed: 31, short: 16, tall: 34),
+        TongueSpec(x: 74.5, w: 7, period: 2.23, offset: 0.84, seed: 37, short: 11, tall: 24),
     ]
 
     /// The body the tongues grow out of: a circle sitting on Wick's feet.

@@ -122,7 +122,7 @@ export function flamePath(t: number, mood: WickMood | "cool", flicker = 0.5,
   return chunkyFlamePath(flameBendAt(t, mood, flicker, reduceMotion), tip);
 }
 
-/** The hot core: Wick's hair, a three-tongue fire cycle (wickhair.ts). It
+/** The hot core: Wick's hair, a four-tongue fire cycle (wickhair.ts). It
  *  runs on its own clock, not the outer flame's wave. Fill even-odd. */
 export function coreFlamePath(t: number, mood: WickMood | "cool", flicker = 0.5,
   reduceMotion = false): string {

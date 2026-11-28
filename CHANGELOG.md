@@ -35,7 +35,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   in, built into the one flame outline (no extra shape on top). Same math on
   web and iOS. Reduce Motion keeps him calm with no split.
 - **Wick's hair is real fire.** The lighter inner flame on his head is now
-  three tongues of fire animated the way effects animators draw flames: each
+  four tongues of fire animated the way effects animators draw flames: each
   tongue grows, bends as a wave runs up it from base to tip, then its top
   pinches off as a wisp that rises and burns out while the stem recoils and
   grows again. Each tongue runs its own cycle and every cycle picks a new

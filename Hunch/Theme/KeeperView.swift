@@ -335,7 +335,7 @@ struct KeeperView: View {
                     )
                 )
 
-            // His hair: the three-tongue fire cycle (KeeperHair.swift), one
+            // His hair: the four-tongue fire cycle (KeeperHair.swift), one
             // tone step lighter than the body.
             KeeperHairShape(time: hairTime, style: mood.hairStyle, flicker: flicker, reduceMotion: reduceMotion)
                 .fill(KeeperFaces.plateRGB(face.color).color, style: FillStyle(eoFill: true))
