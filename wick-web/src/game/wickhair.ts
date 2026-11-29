@@ -26,17 +26,19 @@
 
 export interface HairStyle { speed: number; reach: number; bend: number; wisp: number }
 
-/** Calm to wild, by mood. Calm moods still run the full cycle, just slower. */
+/** Calm to wild, by mood. Every mood burns like real fire; hotter is faster,
+ *  taller, wilder. */
 export const HAIR_STYLE: Record<string, HairStyle> = {
-  idle: { speed: 0.62, reach: 0.9, bend: 0.7, wisp: 0.8 },
-  freezing: { speed: 0.55, reach: 0.86, bend: 0.6, wisp: 0.7 },
-  unamused: { speed: 0.55, reach: 0.86, bend: 0.6, wisp: 0.7 },
-  cold: { speed: 0.68, reach: 0.9, bend: 0.75, wisp: 0.82 },
-  cool: { speed: 0.76, reach: 0.93, bend: 0.82, wisp: 0.86 },
-  warm: { speed: 0.86, reach: 0.96, bend: 0.92, wisp: 0.92 },
-  hot: { speed: 1.05, reach: 1.0, bend: 1.08, wisp: 1.0 },
-  boiling: { speed: 1.35, reach: 1.08, bend: 1.3, wisp: 1.12 },
-  celebrating: { speed: 1.35, reach: 1.08, bend: 1.3, wisp: 1.12 },
+  // Real fire is fast, so even calm Wick burns briskly (the old "hot").
+  idle: { speed: 1.05, reach: 1.0, bend: 1.08, wisp: 1.0 },
+  freezing: { speed: 0.85, reach: 0.92, bend: 0.9, wisp: 0.9 },
+  unamused: { speed: 0.85, reach: 0.92, bend: 0.9, wisp: 0.9 },
+  cold: { speed: 0.95, reach: 0.96, bend: 1.0, wisp: 0.95 },
+  cool: { speed: 1.02, reach: 0.98, bend: 1.05, wisp: 0.98 },
+  warm: { speed: 1.15, reach: 1.02, bend: 1.15, wisp: 1.04 },
+  hot: { speed: 1.45, reach: 1.08, bend: 1.4, wisp: 1.15 },
+  boiling: { speed: 1.9, reach: 1.15, bend: 1.7, wisp: 1.3 },
+  celebrating: { speed: 1.9, reach: 1.15, bend: 1.7, wisp: 1.3 },
 };
 
 /** The four tongues: home column, base half width, cycle length (seconds
@@ -65,7 +67,7 @@ const MELT_STEM = 8;
 const MELT_WISP = 4;
 
 /** The tracing grid, in viewBox units. Everything fits inside it. */
-export const HAIR_GRID = { x0: 33, y0: 26, x1: 87, y1: 119, step: 1.25 };
+export const HAIR_GRID = { x0: 28, y0: 26, x1: 92, y1: 119, step: 1.25 };
 
 /** A seeded random number in 0..1 (the same on web and iOS). */
 export function hairRandom(n: number, seed: number): number {
@@ -111,7 +113,8 @@ export function hairTongues(t: number, mood: string, flicker = 0.5, reduceMotion
     if (s < cut) length = g.short + (tall - g.short) * easeOut(s / cut);
     else length = g.short + (tall - g.short) * (1 - smooth(clamp01((s - cut) / 0.14)));
     // A small fast boil on top, so a held pose still lives.
-    length *= 1 + 0.035 * Math.sin(2 * Math.PI * 7.3 * t + g.seed) + 0.025 * Math.sin(2 * Math.PI * 11.9 * t + g.seed * 2);
+    // It flickers harder the hotter he is.
+    length *= 1 + st.speed * (0.03 * Math.sin(2 * Math.PI * 7.3 * t + g.seed) + 0.022 * Math.sin(2 * Math.PI * 11.9 * t + g.seed * 2));
     length = Math.min(length, MAX_LENGTH);
     const bend = (3 + 2 * hairRandom(n, g.seed + 3)) * st.bend;
     const wavePhase = 2 * Math.PI * (t * st.speed * 1.25) + g.seed;

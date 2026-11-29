@@ -40,7 +40,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   pinches off as a wisp that rises and burns out while the stem recoils and
   grows again. Each tongue runs its own cycle and every cycle picks a new
   height, lean and place, so it never loops visibly and his "part" never sits
-  still. Hotter moods burn faster and wilder. Built as melted distance fields
+  still. Every mood burns like real fire: calm purple Wick is brisk, Hot is
+  fierce and Boiling is wild. Built as melted distance fields
   traced each frame (wickhair.ts, KeeperHair.swift), so tongues truly merge
   and break apart. Reduce Motion shows one still frame.
 - **Clues on the race end screen.** Under the answer, the clues Wick gave

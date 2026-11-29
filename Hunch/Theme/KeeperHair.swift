@@ -31,16 +31,17 @@ import SwiftUI
 
 nonisolated enum KeeperHair {
 
-    /// Calm to wild. Calm moods still run the full cycle, just slower.
+    /// Calm to wild. Every mood burns like real fire; hotter is faster,
+    /// taller, wilder. Even calm Wick burns briskly.
     struct Style: Equatable, Sendable {
         let speed: Double, reach: Double, bend: Double, wisp: Double
     }
-    static let idle = Style(speed: 0.62, reach: 0.9, bend: 0.7, wisp: 0.8)
-    static let freezing = Style(speed: 0.55, reach: 0.86, bend: 0.6, wisp: 0.7)
-    static let cold = Style(speed: 0.68, reach: 0.9, bend: 0.75, wisp: 0.82)
-    static let warm = Style(speed: 0.86, reach: 0.96, bend: 0.92, wisp: 0.92)
-    static let hot = Style(speed: 1.05, reach: 1.0, bend: 1.08, wisp: 1.0)
-    static let boiling = Style(speed: 1.35, reach: 1.08, bend: 1.3, wisp: 1.12)
+    static let idle = Style(speed: 1.05, reach: 1.0, bend: 1.08, wisp: 1.0)
+    static let freezing = Style(speed: 0.85, reach: 0.92, bend: 0.9, wisp: 0.9)
+    static let cold = Style(speed: 0.95, reach: 0.96, bend: 1.0, wisp: 0.95)
+    static let warm = Style(speed: 1.15, reach: 1.02, bend: 1.15, wisp: 1.04)
+    static let hot = Style(speed: 1.45, reach: 1.08, bend: 1.4, wisp: 1.15)
+    static let boiling = Style(speed: 1.9, reach: 1.15, bend: 1.7, wisp: 1.3)
 
     /// The four tongues: home column, base half width, cycle length (seconds
     /// at speed 1), cycle offset, seed, and short and tall lengths.
@@ -65,7 +66,7 @@ nonisolated enum KeeperHair {
     /// Melt widths: stems melt into the body softly, wisps only a little.
     static let meltStem = 8.0, meltWisp = 4.0
     /// The tracing grid, in viewBox units. Everything fits inside it.
-    static let gridX0 = 33.0, gridY0 = 26.0, gridX1 = 87.0, gridY1 = 119.0, gridStep = 1.25
+    static let gridX0 = 28.0, gridY0 = 26.0, gridX1 = 92.0, gridY1 = 119.0, gridStep = 1.25
 
     /// A seeded random number in 0..1 (the same on web and iOS).
     static func random(_ n: Double, _ seed: Double) -> Double {
@@ -110,7 +111,8 @@ nonisolated enum KeeperHair {
             if s < cut { length = g.short + (tall - g.short) * easeOut(s / cut) }
             else { length = g.short + (tall - g.short) * (1 - smooth(clamp01((s - cut) / 0.14))) }
             // A small fast boil on top, so a held pose still lives.
-            length *= 1 + 0.035 * sin(2 * .pi * 7.3 * t + g.seed) + 0.025 * sin(2 * .pi * 11.9 * t + g.seed * 2)
+            // It flickers harder the hotter he is.
+            length *= 1 + st.speed * (0.03 * sin(2 * .pi * 7.3 * t + g.seed) + 0.022 * sin(2 * .pi * 11.9 * t + g.seed * 2))
             length = min(length, maxLength)
             let bend = (3 + 2 * random(n, g.seed + 3)) * st.bend
             let wavePhase = 2 * .pi * (t * st.speed * 1.25) + g.seed
