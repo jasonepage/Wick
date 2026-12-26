@@ -38,9 +38,10 @@
 //
 
 import { hairPath } from "./wickhair.ts";
+import { FIRE_OUTER, firePath } from "./wickfire.ts";
 import {
   type Mood, type RGB, type FaceName, type FaceP, type TipP, moodFor, moodRGB, lighten, rgb, starPath, PALETTE,
-  type FlameBend, FACES, FACE_TRANSFORM, PLATE_ART, PLATE_PATH, chunkyFlamePath, faceDrawList, faceFor, lerpFace, swapBlink, swapMorph,
+  type FlameBend, FACES, FACE_TRANSFORM, PLATE_ART, PLATE_PATH, faceDrawList, faceFor, lerpFace, swapBlink, swapMorph,
   solveMorph, accentFace,
   SOLVE_DONE, SOLVE_HIT, SOLVE_RM_DONE, solveFace, solveRing, solveScale, solveSparks,
 } from "./wickface.ts";
@@ -117,9 +118,13 @@ export function flameBendAt(t: number, mood: WickMood | "cool", flicker = 0.5,
   };
 }
 
+/** Wick's outer flame: the same fire cycle as his hair (wickfire.ts, rig
+ *  FIRE_OUTER). His long licks grow, bend and pinch off wisps that rise above
+ *  his head. The face's tip reaction leans and stretches the big lick. Fill
+ *  even-odd. */
 export function flamePath(t: number, mood: WickMood | "cool", flicker = 0.5,
   tip?: TipP, reduceMotion = false): string {
-  return chunkyFlamePath(flameBendAt(t, mood, flicker, reduceMotion), tip);
+  return firePath(FIRE_OUTER, t, mood, flicker, reduceMotion, { dx: tip?.dx ?? 0, dy: tip?.dy ?? 0 });
 }
 
 /** The hot core: Wick's hair, a four-tongue fire cycle (wickhair.ts). It
@@ -705,12 +710,16 @@ export function mountWick(host: HTMLElement, opts: WickOptions): Wick {
   const startFace = faceFor({ mood, race, focus });
   const d0 = flamePath(t0, mood, 0.5, FACES[startFace].tip, false);
   const glow = svgEl("path", {
-    class: "flame-glow", d: d0, fill: rgb(color), opacity: 0.36, filter: `url(#soft-${id})`,
+    class: "flame-glow", d: d0, fill: rgb(color), "fill-rule": "evenodd", opacity: 0.36, filter: `url(#soft-${id})`,
     transform: `translate(${BASE_X} ${BASE_Y}) scale(1.15) translate(${-BASE_X} ${-BASE_Y})`,
   });
-  const body = svgEl("path", { class: "flame-body", d: d0, fill: `url(#body-${id})` });
-  // The inner flame: one tone step lighter than the body (white at 22%).
-  const plate = svgEl("path", { class: "flame-core", d: PLATE_PATH, fill: lighten(color, 0.22), "fill-rule": "evenodd" });
+  const body = svgEl("path", { id: `flame-body-${id}`, class: "flame-body", d: d0, fill: `url(#body-${id})`, "fill-rule": "evenodd" });
+  // His hair: one tone step lighter than the body (white at 22%), clipped to
+  // the body (the clip reuses the live body path) so it never pokes out.
+  const hairClip = svgEl("clipPath", { id: `hair-clip-${id}` });
+  hairClip.append(svgEl("use", { href: `#flame-body-${id}`, "clip-rule": "evenodd" }));
+  defs.append(hairClip);
+  const plate = svgEl("path", { class: "flame-core", d: PLATE_PATH, fill: lighten(color, 0.22), "fill-rule": "evenodd", "clip-path": `url(#hair-clip-${id})` });
   const sparkG = svgEl("g", { class: "sparkles", fill: SPARKLE_COLOR });
   // 3.8: the one solved ring, drawn behind him and invisible until the solve.
   const ring = svgEl("circle", { class: "solve-ring", cx: BASE_X, cy: 64, r: 0, fill: "none", "stroke-width": 3, opacity: 0 });

@@ -6,52 +6,51 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { poseAt, boilingShake, pokeEnvelope, flameBendAt, flamePath, coreFlamePath, blinkAmount, SIZE } from "../src/game/wick.ts";
+import { poseAt, boilingShake, pokeEnvelope, flamePath, coreFlamePath, blinkAmount, SIZE } from "../src/game/wick.ts";
 import { FACES, faceFor, faceDrawList, eyeShapes, lerpFace, swapBlink, swapMorph, PALETTE, moodFor } from "../src/game/wickface.ts";
+import { FIRE_OUTER, FIRE_STYLE, fireLoops } from "../src/game/wickfire.ts";
 import { pulseAt } from "../src/game/music.ts";
 
 const still = { pokeAt: null, reduceMotion: false, pulse: null };
 
-test("the flame has an asymmetric licking crown, a high tip, and an anchored base", () => {
-  const d = flamePath(0, "idle", 0.5);
-  assert.ok(d.startsWith("M60 124") && d.endsWith("60 124 Z"));
-  assert.ok(d.includes(" 48 4 "), "the dominant lick leans left");
-  assert.match(d, / 6[23](?:\.\d)? 24 C6[78](?:\.\d)? 20 7[67](?:\.\d)? 14 8[12](?:\.\d)? 14/, "the shallow valley rises into a shorter second lick");
-  assert.ok(coreFlamePath(0, "idle", 0.5).startsWith("M") && coreFlamePath(0, "idle", 0.5).endsWith("Z"), "the hair is a closed outline");
+/** The big connected outline (his body), without the loose wisps. */
+const bodyLoop = (t: number, mood: string, flicker = 0.5, rm = false, tip = { dx: 0, dy: 0 }) =>
+  fireLoops(FIRE_OUTER, t, mood, flicker, rm, tip).reduce((a, b) => (b.length > a.length ? b : a));
+const topOf = (p: { x: number; y: number }[]) => p.reduce((a, b) => (b.y < a.y ? b : a));
+const bottomOf = (p: { y: number }[]) => Math.max(...p.map((q) => q.y));
+const times = Array.from({ length: 120 }, (_, i) => i * 0.11);
+const MOODS = Object.keys(FIRE_STYLE);
+
+test("the flame is closed, led by the left lick, and stands on an anchored base", () => {
+  for (const d of [flamePath(0, "idle"), coreFlamePath(0, "idle")]) assert.ok(d.startsWith("M") && d.endsWith("Z"));
+  assert.ok(topOf(bodyLoop(0, "idle", 0.5, true)).x < 60, "the tall lick is on the left at rest");
+  for (const mood of MOODS) for (const t of times) {
+    assert.ok(Math.abs(bottomOf(bodyLoop(t, mood)) - 124) < 0.5, `${mood} at ${t}: the feet stay put`);
+  }
 });
 
-test("the tips bend independently with time and reactions; the base stays put", () => {
-  const left = flamePath(0, "warm", 0);
-  const right = flamePath(0.4, "warm", 1);
-  assert.notEqual(left, right);
-  for (const d of [left, right, flamePath(0, "idle", 0.5, FACES.shocked.tip), flamePath(0, "idle", 0.5, FACES.flustered.tip)]) {
-    assert.ok(d.startsWith("M60 124") && d.endsWith("60 124 Z"));
+test("nothing touches the edge of the tracing grid, so no lick or wisp is cut off", () => {
+  const g = FIRE_OUTER.grid;
+  for (const mood of MOODS) for (const t of times) for (const flicker of [0, 1]) {
+    for (const loop of fireLoops(FIRE_OUTER, t, mood, flicker, false, FACES.shocked.tip)) for (const p of loop) {
+      assert.ok(p.x > g.x0 + g.step && p.x < g.x1 - g.step && p.y > g.y0 + g.step && p.y < g.y1 - g.step, `${mood} at ${t}`);
+    }
   }
-  assert.ok(flamePath(0, "idle", 0.5, FACES.shocked.tip).includes(" -2 "), "Shocked spikes the dominant tip upward");
-  const bend = flameBendAt(0.37, "hot");
-  assert.notEqual(Math.sign(bend.mainTip), Math.sign(bend.secondaryTip), "the licks counter-waver");
-  assert.ok(Math.abs(bend.mainTip) > Math.abs(bend.mainMid), "the main tip travels farther than its middle");
 });
 
-test("flame flow scales with heat, speeds up, lags the core, and stays calm with Reduce Motion", () => {
-  const travel = (mood: "freezing" | "boiling", dt: number): number => {
-    const a = flameBendAt(0, mood), b = flameBendAt(dt, mood);
-    return Math.abs(b.mainTip - a.mainTip) + Math.abs(b.secondaryTip - a.secondaryTip);
-  };
-  assert.ok(travel("boiling", 0.15) > travel("freezing", 0.15) * 3, "boiling whips harder and faster");
-  assert.notDeepEqual(flameBendAt(0.5, "hot"), flameBendAt(0.5, "hot", 0.5, false, 1 / 3), "the core lags by a third-cycle");
-  const rm = flameBendAt(0.5, "boiling", 0.5, true);
-  const full = flameBendAt(0.5, "boiling");
-  assert.ok(Math.abs(rm.mainTip) < Math.abs(full.mainTip), "Reduced Motion keeps a small calm waver");
-  for (const mood of ["idle", "freezing", "cold", "cool", "warm"] as const) {
-    assert.equal(flameBendAt(1.5, mood).split, 0, `${mood} never grows a third tip`);
+test("heat makes him taller, and faces reach the tall lick", () => {
+  const height = (mood: string) => times.reduce((a, t) => a - topOf(bodyLoop(t, mood)).y, 0) / times.length;
+  assert.ok(height("boiling") > height("hot") && height("hot") > height("idle") && height("idle") > height("freezing"));
+  const rest = topOf(bodyLoop(0, "idle", 0.5, true)).y;
+  assert.ok(topOf(bodyLoop(0, "idle", 0.5, true, FACES.shocked.tip)).y < rest - 2, "Shocked spikes the lick upward");
+  assert.notEqual(flamePath(0, "warm", 0), flamePath(0, "warm", 1), "flicker leans the flame");
+});
+
+test("Reduce Motion holds the flame still, with no wisps", () => {
+  for (const mood of MOODS) {
+    assert.equal(flamePath(1, mood as "idle", 0.5, undefined, true), flamePath(7.3, mood as "idle", 0.5, undefined, true));
+    assert.equal(fireLoops(FIRE_OUTER, 1, mood, 0.5, true).length, 1);
   }
-  assert.equal(rm.split, 0, "Reduced Motion never changes the silhouette topology");
-  const boil = Array.from({ length: 300 }, (_, i) => flameBendAt(i / 50, "boiling"));
-  assert.ok(boil.some((b) => b.split > 0.9), "boiling grows and rejoins a third tip");
-  const commandCounts = boil.map((_, i) => (flamePath(i / 50, "boiling", 0.5).match(/C/g) ?? []).length);
-  assert.equal(new Set(commandCounts).size, 1, "the connected outline keeps one topology");
-  assert.ok(boil.some((b) => Math.abs(b.thirdTip) > Math.abs(b.thirdMid)), "the third tip travels farther than its middle");
 });
 
 test("3.8: the idle breathes instead of bobbing: root travel stays under 1.2%", () => {

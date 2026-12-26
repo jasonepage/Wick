@@ -188,7 +188,7 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 .hero {
   display: flex; align-items: center; justify-content: center; gap: 6px;
   background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
-  border-radius: 22px; padding: 16px 10px 10px;
+  border-radius: 22px; padding: 34px 10px 10px;   /* headroom for his flame when he boils */
 }
 .gauge { position: relative; width: 140px; height: 140px; flex: 0 0 auto; }
 .gauge-label { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
@@ -1064,8 +1064,8 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
   display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0;
   padding: 4px 2px 6px; border-radius: 16px; transition: background 0.5s ease, box-shadow 0.5s ease;
 }
-.seat-label { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; opacity: 0.7; }
-.seat-wick { display: flex; justify-content: center; }
+.seat-label { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; opacity: 0.7; position: relative; z-index: 1; }
+.seat-wick { display: flex; justify-content: center; padding-top: 26px; }   /* flame headroom */
 .seat-status {
   font-size: 0.78rem; font-weight: 800; letter-spacing: 0.04em; line-height: 1.15; text-align: center;
   min-height: 2.3em; display: flex; align-items: center; justify-content: center; overflow-wrap: anywhere;

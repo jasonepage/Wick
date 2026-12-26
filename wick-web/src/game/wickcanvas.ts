@@ -71,7 +71,7 @@ export function drawWick(ctx: CanvasRenderingContext2D, a: DrawWickArgs): void {
   ctx.filter = `blur(${(7 * a.scale).toFixed(1)}px)`;
   ctx.globalAlpha *= 0.36;
   ctx.fillStyle = body;
-  ctx.fill(flame);
+  ctx.fill(flame, "evenodd");
   ctx.restore();
 
   // Body: lighter at the tip.
@@ -80,11 +80,15 @@ export function drawWick(ctx: CanvasRenderingContext2D, a: DrawWickArgs): void {
   g.addColorStop(0.55, body);
   g.addColorStop(1, rgb(cBot));
   ctx.fillStyle = g;
-  ctx.fill(flame);
+  ctx.fill(flame, "evenodd");
 
-  // His hair: the four-tongue fire cycle, one tone step hotter than the body.
+  // His hair: the four-tongue fire cycle, one tone step hotter than the
+  // body, clipped to the body so it never pokes out.
+  ctx.save();
+  ctx.clip(flame, "evenodd");
   ctx.fillStyle = lighten(cMid, 0.22);
   ctx.fill(new Path2D(coreFlamePath(a.t, a.mood, pose.flicker, false)), "evenodd");
+  ctx.restore();
 
   // Sparkles (celebrating only).
   if (a.mood === "celebrating" && a.sparks !== false) {
