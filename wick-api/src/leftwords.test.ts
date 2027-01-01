@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { LeftWords, KEEP_MS } from "./leftwords.js";
+import { LeftWords, KEEP_MS, MAX_PLAYS } from "./leftwords.js";
 import { renderInviteHtml, leftWordCopy } from "./preview.js";
 
 const ANN = "web-ann-install", BOB = "web-bob-install", CAT = "web-cat-install";
@@ -57,6 +57,52 @@ describe("Leave a Word", () => {
     store.leave({ word: "river", lang: "en", kid: BOB, re: code });
     store.leave({ word: "stone", lang: "en", kid: BOB, re: code });
     expect(store.stats()).toMatchObject({ left: 4, finished: 1, returned: 1 });
+  });
+
+  it("never fills up: everyone finishes and sees the word, the latest results show", () => {
+    const file = join(mkdtempSync(join(tmpdir(), "wick-")), "left.json");
+    const { clock, store, code } = setup();
+    const n = MAX_PLAYS * 5;
+    store.persistTo(file);
+    for (let i = 0; i < n; i++) {
+      const r = store.finish(code, { kid: `web-player-${i}`, name: `P${i}`, guesses: i % 2 ? solve : [], gu: i % 2 === 0 });
+      expect(r.ok && r.view.word).toBe("lantern");
+      if (i === 0) store.leave({ word: "river", lang: "en", kid: "web-player-0", re: code });
+    }
+    store.saveNow();
+    const again = new LeftWords(() => clock.t);
+    again.persistTo(file);
+    for (const s of [store, again]) {
+      const view = s.open(code, ANN)!;
+      expect(view.total).toBe(n);
+      expect(view.plays).toHaveLength(MAX_PLAYS);
+      expect(view.plays!.at(-1)!.name).toBe(`P${n - 1}`);
+      // The first player's result made way, but they are still done and not counted twice.
+      expect(s.open(code, "web-player-0")).toMatchObject({ done: true, word: "lantern" });
+      s.finish(code, { kid: "web-player-0", guesses: solve });
+      expect(s.mine(ANN)[0]!.plays).toBe(n);
+      expect(s.stats()).toMatchObject({ finished: n, returned: 1 });
+    }
+  });
+
+  it("takes a solve after more guesses than it keeps", () => {
+    const { store, code } = setup();
+    const long = [...Array.from({ length: 400 }, () => ({ w: "tent", s: 40 })), { w: "lantern", s: 100 }];
+    expect(store.finish(code, { kid: BOB, guesses: long }).ok).toBe(true);
+  });
+
+  it("reads a file saved before links were unlimited", () => {
+    const file = join(mkdtempSync(join(tmpdir(), "wick-")), "left.json");
+    const { clock, store, code } = setup();
+    store.persistTo(file);
+    store.finish(code, { kid: BOB, guesses: solve });
+    store.saveNow();
+    const old = JSON.parse(readFileSync(file, "utf8")).map(({ total, earlier, earlierBack, ...w }: Record<string, unknown>) => w);
+    writeFileSync(file, JSON.stringify(old));
+    const again = new LeftWords(() => clock.t);
+    again.persistTo(file);
+    expect(again.open(code, ANN)!.total).toBe(1);
+    expect(again.finish(code, { kid: CAT, guesses: [], gu: true }).ok).toBe(true);
   });
 
   it("survives a restart and forgets after 30 days", () => {

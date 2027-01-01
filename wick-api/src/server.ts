@@ -10,6 +10,7 @@
 //  in those modules; this file just plumbs transport.
 //
 
+import { statSync } from "node:fs";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono, type Context } from "hono";
@@ -121,6 +122,11 @@ function rankVocabReady(): boolean {
   return !hasEmbeddings() || rankVocabVectors().length > 0;
 }
 
+/** Is this folder on a mounted disk, not the same drive as the system? */
+function onSeparateDisk(dir: string | undefined): boolean {
+  try { return Boolean(dir) && statSync(dir!).dev !== statSync("/").dev; } catch { return false; }
+}
+
 app.get("/healthz", (c) => {
   const ready = rankVocabReady();
   const withinGrace = Date.now() - BOOTED_AT < READY_GRACE_MS;
@@ -153,6 +159,8 @@ app.get("/healthz", (c) => {
     // dataDir false means WICK_DATA_DIR is not set, so every deploy wipes them.
     storage: {
       dataDir: Boolean(process.env.WICK_DATA_DIR?.trim()),
+      // false: the folder is on the server's own throwaway drive, so a deploy wipes it.
+      onDisk: onSeparateDisk(process.env.WICK_DATA_DIR?.trim()),
       boardToday: board.snapshot(puzzleNumber(Date.now()), 0).total,
       boardSaveError: board.saveError,
     },
