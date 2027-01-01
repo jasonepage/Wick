@@ -36,7 +36,7 @@ body {
 body.theme-light { background: #eaf1ff; color: var(--ink-light); }
 body.theme-dark  { background: #0e0a16; color: var(--ink-dark); }
 
-#app { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+#app { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; overflow-x: clip; } /* glows may run past a phone's edge; the page must not */
 
 .card {
   width: 100%;
