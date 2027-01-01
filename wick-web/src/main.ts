@@ -20,7 +20,7 @@ import { newWickPersonalityState, reactionForGuess, reactionForQuestion, solvedL
 import { todaysDaily, randomPracticeAt, practiceAt, wordText, pastPuzzles, POOL_SIZE } from "./game/daily.ts";
 import type { DailyWord, PastPuzzle } from "./game/daily.ts";
 import { fetchWarmth, httpBaseFrom, askKeeper, fetchReveal, fetchLiveCounts } from "./net/api.ts";
-import type { WarmthResult } from "./net/api.ts";
+import type { RoundTarget, WarmthResult } from "./net/api.ts";
 import { computeStats } from "./game/stats.ts";
 import { revealSVG, shareRevealCard, cardPng, type CardMeta } from "./game/revealcard.ts";
 import {
@@ -35,6 +35,7 @@ import { ReplayScene, W as REPLAY_W, H as REPLAY_H, type ReplayCopy } from "./ga
 import { canRecord, canShareFile, downloadVideo, recordReplay, shareVideo, type Recording } from "./game/replay/record.ts";
 import { initEvents, track, WICK_BEAT_CODES } from "./net/events.ts";
 import { submitBoard, fetchBoard, flushBoard, rerollBoardName, myBoardId, myBoardName, fmtBoardTime, BOARD_FLAG, recordResult, recordedResult, notSubmitted, type BoardSnapshot, type BoardResult } from "./net/board.ts";
+import { leaveWord, openLeft, finishLeft, myLeftWords, type LeftView, type LeftPlay } from "./net/leave.ts";
 import { initPwa, promptInstall } from "./pwa.ts";
 import { decodeRun } from "./game/ghost.ts";
 import type { GhostRun } from "./game/ghost.ts";
@@ -111,8 +112,11 @@ function heatText(g: Guess): string {
 // ── single-player state ──
 interface SoloReply { question: string; verdict: string; reply: string; at?: number; seq?: number }
 const sp = {
-  mode: "daily" as "daily" | "practice",
+  mode: "daily" as "daily" | "practice" | "word",
+  /** Empty in a "word" round until it is over: the server keeps it. */
   secret: "",
+  /** The Leave a Word link being played ("word" mode only). */
+  left: null as LeftView | null,
   /** The pool entry behind `secret`, for its meaning in the menu language. */
   secretWord: null as DailyWord | null,
   /** The language this round is played in (playlang.ts). "en" unless the
@@ -241,13 +245,14 @@ function setSoloSort(hottest: boolean): void {
 /** English rounds keep the historic key; a round in another language gets its
  *  own, so playing today in Spanish does not overwrite the English round. */
 function dailyKey(n: number, lang: PlayLang = sp.lang): string { return lang === "en" ? `wick.daily.${n}` : `wick.daily.${n}.${lang}`; }
+const leftKey = (code: string): string => `wick.word.${code}`;
 function saveDaily(): void {
-  if (sp.mode !== "daily") return;
+  if (sp.mode === "practice") return;
   try {
     // Keep every day's progress (today AND past puzzles) so the archive can show
     // status and any round resumes — the blobs are tiny and bounded by days played.
     localStorage.setItem(
-      dailyKey(sp.puzzleNumber),
+      sp.mode === "word" ? leftKey(sp.left!.code) : dailyKey(sp.puzzleNumber),
       JSON.stringify({
         guesses: sp.guesses, replies: sp.replies, solved: sp.solved, revealed: sp.revealed,
         elapsedMs: sp.elapsedMs, seq: sp.seq,
@@ -264,12 +269,13 @@ function dailyStatus(n: number): "solved" | "revealed" | "playing" | "none" {
   if (saved.revealed) return "revealed";
   return saved.guesses.length > 0 || saved.replies.length > 0 ? "playing" : "none";
 }
-function loadDaily(n: number): {
+function loadDaily(n: number): ReturnType<typeof loadRound> { return loadRound(dailyKey(n)); }
+function loadRound(key: string): {
   guesses: Guess[]; replies: SoloReply[]; solved: boolean; revealed: boolean;
   elapsedMs: number; seq: number;
 } | null {
   try {
-    const raw = localStorage.getItem(dailyKey(n));
+    const raw = localStorage.getItem(key);
     if (!raw) return null;
     const o = JSON.parse(raw) as {
       guesses?: unknown; replies?: unknown; solved?: unknown; revealed?: unknown;
@@ -661,6 +667,8 @@ async function shareInvite(url: string, text: string): Promise<void> {
 
 function screenHome(): void {
   clear("light");
+  // Leaving a Leave a Word link: a refresh should stay on Home.
+  if (new URLSearchParams(location.search).has("w")) history.replaceState(null, "", "/");
   const today = todaysDaily();
 
   const tile = (
@@ -694,8 +702,9 @@ function screenHome(): void {
         el("div", { class: "today-play" }, [homeIcon("play"), el("span", {}, [t("playNow")])]),
       ]),
 
-      // grid: the live race leads, full width
+      // grid: Leave a Word leads (it needs nobody else online), then the live race
       el("div", { class: "menu-grid" }, [
+        tile("leave", "letter", t("leaveTile"), t("leaveTileSub"), () => screenLeave()),
         raceTile(),
         tile("practice", "dice", t("practice"), t("homePlayAnytime"), startPractice),
         tile("past", "clock", t("pastPuzzles"), t("homeReplayAnyDay"), screenArchive),
@@ -716,14 +725,16 @@ function screenHome(): void {
       ]),
     ]),
   );
+  void showLeftNews();
 }
 
-type HomeIcon = "play" | "flag" | "dice" | "clock" | "bars" | "trophy" | "speaker" | "speakerOff";
+type HomeIcon = "letter" | "play" | "flag" | "dice" | "clock" | "bars" | "trophy" | "speaker" | "speakerOff";
 
 /** Small one color icons drawn inline, so they look the same on every
  *  computer and phone (emoji do not). They take the text color. */
 function homeIcon(name: HomeIcon): SVGSVGElement {
   const paths: Record<HomeIcon, string> = {
+    letter: '<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4.5 7.5l7.5 6 7.5-6"/>',
     play: '<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/>',
     flag: '<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/>',
     dice: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/>',
@@ -836,6 +847,22 @@ function applyGuessWarmth(
     const i = sp.guesses.indexOf(g);
     if (i >= 0) sp.guesses.splice(i, 1);
     toast(t("notAWordToast"));
+  } else if (sp.mode === "word" && (result === null || result.word)) {
+    const i = sp.guesses.indexOf(g);
+    if (i < 0 || sp.solved || sp.revealed) return; // another round, or already over
+    if (result === null) {
+      // Never show a wrong "freezing" here: only the server knows if it was right.
+      sp.guesses.splice(i, 1);
+      toast(t("leaveOffline"));
+    } else {
+      // Anything typed while this was on its way does not count.
+      sp.guesses.splice(0, i);
+      g.warmth = 1;
+      g.correct = true;
+      sp.secret = result.word!;
+      celebrateSolve();
+      void sendLeftResult();
+    }
   } else if (result === null) {
     g.warmth = 0;
   } else {
@@ -976,6 +1003,211 @@ function showKeeper(verdict: string, reply: string): void {
   ensureWick(wick, { score: null, neutral, focus, size: 40, id: "kw" });
   box.replaceChildren(wick, el("span", { class: "kbody" }, children));
   box.classList.add("show");
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  LEAVE A WORD: pick a word, share one link, see how each friend found it.
+//  Nobody has to be online at the same time. Server: wick-api/src/leftwords.ts
+// ════════════════════════════════════════════════════════════════════════════
+
+const LEAVE_NAME_KEY = "wick.leave.name";
+/** How many finished plays this player has already looked at, per word. */
+const leftSeenKey = (code: string): string => `wick.leave.seen.${code}`;
+function stored(key: string): string { try { return localStorage.getItem(key) ?? ""; } catch { return ""; } }
+function store(key: string, v: string): void { try { localStorage.setItem(key, v); } catch { /* storage off */ } }
+
+const soloTarget = (): RoundTarget => (sp.mode === "word" ? { code: sp.left!.code } : sp.secret);
+const leftURL = (code: string): string => `${location.origin}/w/${code}`;
+const leftBy = (v: LeftView): string => t("leaveFrom", v.from || t("leaveSomeone"));
+
+function leaveProblem(reason: string): string {
+  switch (reason) {
+    case "bad_word": return t("leaveBadWord");
+    case "bad_text": return t("leaveBadText");
+    case "hook_leaks": return t("leaveHookLeaks");
+    case "gone": return t("leaveGone");
+    default: return t("leaveOffline");
+  }
+}
+
+function leaveHead(title: string): HTMLElement {
+  return el("div", { class: "solo-head" }, [
+    el("button", { class: "icon-btn dark", onclick: goHome, title: t("backHome") }, ["←"]),
+    el("span", { class: "solo-title dark" }, [title]),
+    el("span", {}, [""]),
+  ]);
+}
+
+function leaveField(label: string, max: number, value = ""): HTMLInputElement {
+  const f = el("input", { class: "field", placeholder: label, maxLength: max, value, autocomplete: "off" });
+  f.setAttribute("aria-label", label);
+  return f;
+}
+
+/** Home: say so when someone has finished a word this player left. */
+async function showLeftNews(): Promise<void> {
+  const r = await myLeftWords(httpBase, live.kid);
+  if (!r.ok) return;
+  const fresh = r.words.reduce((n, w) => n + Math.max(0, w.plays - Number(stored(leftSeenKey(w.code)))), 0);
+  const sub = document.querySelector<HTMLElement>(".tile.leave .tile-sub");
+  if (fresh > 0 && sub) { sub.textContent = t("leaveNews", fresh); sub.classList.add("news"); }
+}
+
+/** Pick a word. `re` is the code of the word this one answers. */
+function screenLeave(re?: string): void {
+  clear("dark");
+  const word = leaveField(t("leaveWordPh"), 64);
+  const name = leaveField(t("leaveNamePh"), 24, stored(LEAVE_NAME_KEY));
+  const hook = leaveField(t("leaveHookPh"), 80);
+  const make = el("button", { class: "btn primary", type: "submit" }, [t("leaveMake")]);
+  const form = el("form", { class: "leave-form" }, [word, name, hook, make]);
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (!word.value.trim() || make.disabled) return;
+    make.disabled = true;
+    store(LEAVE_NAME_KEY, name.value.trim());
+    void leaveWord(httpBase, { word: word.value, lang: playLang(), from: name.value, hook: hook.value, kid: live.kid, re }).then((r) => {
+      make.disabled = false;
+      if (!form.isConnected) return;
+      if (r.ok) void screenLeft(r.code);
+      else toast(leaveProblem(r.reason));
+    });
+  });
+  const mine = el("div", { class: "leave-list" });
+  app.append(el("main", { class: "card" }, [
+    leaveHead(t("leaveTile")),
+    wickBox("leave-wick", { score: null, size: 96, id: "leave" }),
+    el("p", { class: "center" }, [t("leaveIntro")]),
+    form,
+    mine,
+  ]));
+  word.focus();
+  void myLeftWords(httpBase, live.kid).then((r) => {
+    if (!r.ok || r.words.length === 0) return;
+    mine.append(
+      el("div", { class: "lbl" }, [t("leaveMine")]),
+      ...r.words.map((w) => el("button", { class: "arch-row", onclick: () => void screenLeft(w.code) }, [
+        el("span", {}, [w.word]),
+        el("span", { class: "muted" }, [t("leaveFinished", w.plays)]),
+      ])),
+    );
+  });
+}
+
+/** Open a link: the results for its sender and anyone finished, else the round. */
+async function screenLeft(code: string): Promise<void> {
+  clear("dark");
+  const card = el("main", { class: "card" }, [leaveHead(t("leaveTile")), el("p", { class: "hint center" }, ["…"])]);
+  app.append(card);
+  const r = await openLeft(httpBase, code, live.kid);
+  if (!card.isConnected) return; // moved on while it loaded
+  if (!r.ok) {
+    card.replaceChildren(leaveHead(t("leaveTile")), el("p", { class: "center" }, [leaveProblem(r.reason)]),
+      el("button", { class: "btn primary", onclick: goHome }, [t("backHome")]));
+    return;
+  }
+  const v = r.view;
+  if (v.mine || v.done) { drawLeftResults(card, v); return; }
+
+  const saved = loadRound(leftKey(v.code));
+  if (saved && (saved.solved || saved.guesses.length + saved.replies.length > 0)) { playLeft(v, saved); return; }
+  const name = leaveField(t("leaveNamePh"), 24, stored(LEAVE_NAME_KEY));
+  const form = el("form", { class: "leave-form" }, [name, el("button", { class: "btn primary", type: "submit" }, [t("leaveStart")])]);
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    store(LEAVE_NAME_KEY, name.value.trim());
+    void playSound("tap");
+    playLeft(v, null);
+  });
+  card.replaceChildren(
+    leaveHead(t("leaveTile")),
+    wickBox("leave-wick", { score: null, size: 120, id: "left" }),
+    el("h2", { class: "center" }, [leftBy(v)]),
+    ...(v.hook ? [el("p", { class: "leave-hook" }, [`“${v.hook}”`])] : []),
+    el("p", { class: "center" }, [t("landingSub")]),
+    form,
+    el("p", { class: "hint" }, [t("leaveSeenBy")]),
+  );
+}
+
+function playLeft(v: LeftView, saved: ReturnType<typeof loadRound>): void {
+  sp.mode = "word";
+  sp.left = v;
+  sp.lang = v.lang as PlayLang;
+  sp.secretWord = null;
+  sp.puzzleNumber = 0;
+  sp.practiceIndex = -1;
+  // A guess still waiting for its score when the tab closed is typed again.
+  sp.guesses = (saved?.guesses ?? []).filter((g) => g.warmth !== null);
+  sp.replies = (saved?.replies ?? []).filter((r) => r.verdict);
+  sp.solved = saved?.solved ?? false;
+  sp.revealed = false;
+  sp.secret = sp.solved ? sp.guesses[0]?.word ?? "" : "";
+  startRoundClock(saved?.elapsedMs ?? 0, saved?.seq ?? 0);
+  screenSolo();
+  if (sp.solved) void sendLeftResult(); // solved, but the result never arrived
+}
+
+/** Tell the server this round is over. Returns its view, now with the word. */
+async function sendLeftResult(gu = false): Promise<LeftView | null> {
+  const code = sp.left!.code;
+  const guesses = [...sp.guesses].reverse().filter((g) => g.warmth !== null).map((g) => ({ w: g.word, s: (g.warmth as number) * 100 }));
+  const send = (name: string) => finishLeft(httpBase, code, { kid: live.kid, name, guesses, q: sp.replies.length, gu });
+  let r = await send(stored(LEAVE_NAME_KEY));
+  if (!r.ok && r.reason === "bad_text") r = await send(""); // a name it won't show: count the round anyway
+  if (!r.ok) { toast(leaveProblem(r.reason)); return null; }
+  return r.view;
+}
+
+/** The word is on the server, so giving up has to ask for it. */
+async function giveUpLeft(): Promise<void> {
+  const code = sp.left!.code;
+  const v = await sendLeftResult(true);
+  if (!v?.word || sp.mode !== "word" || sp.left?.code !== code || sp.solved) return;
+  sp.secret = v.word;
+  sp.revealed = true;
+  void playSound("gaveup");
+  saveDaily();
+  renderSolo();
+}
+
+/** The end-of-round buttons for a left word. */
+function leftActions(): HTMLElement[] {
+  const code = sp.left!.code;
+  return [
+    el("button", { class: "btn primary", onclick: () => { void playSound("tap"); screenLeave(code); } }, [t("leaveBack")]),
+    el("button", { class: "btn secondary", onclick: () => void screenLeft(code) }, [t("leaveResults")]),
+  ];
+}
+
+function leftPlayEl(p: LeftPlay): HTMLElement {
+  return el("section", { class: "leave-play" }, [
+    el("div", { class: "leave-play-head" }, [
+      el("strong", {}, [p.name || t("leaveSomeone")]),
+      el("span", { class: "muted" }, [`${p.gu ? `🏳️ ${t("boardGaveUp")} · ` : ""}${t("leaveLine", p.g, p.q)}`]),
+    ]),
+    el("div", { class: "leave-path" }, p.path.map((x) => {
+      const step = el("span", { class: "leave-step" }, [x.w]);
+      step.style.borderColor = scoreColor(x.s);
+      return step;
+    })),
+  ]);
+}
+
+function drawLeftResults(card: HTMLElement, v: LeftView): void {
+  const plays = v.plays ?? [];
+  if (v.mine) store(leftSeenKey(v.code), String(plays.length));
+  const share = el("button", { class: "btn primary", onclick: () => void shareInvite(leftURL(v.code), t("leaveShareText")) }, [t("leaveShare")]);
+  card.replaceChildren(
+    leaveHead(t("leaveTile")),
+    wickBox("leave-wick", { score: null, size: 84, id: "left" }),
+    el("h2", { class: "center" }, [v.mine ? t("leaveReady") : leftBy(v)]),
+    el("p", { class: "center" }, [v.mine ? `"${v.word ?? ""}"` : `${t("theWordWas")} "${v.word ?? ""}".`]),
+    ...(v.mine
+      ? [share, el("p", { class: "leave-link" }, [leftURL(v.code)]), el("p", { class: "hint" }, [t("leaveReadySub")])]
+      : [el("button", { class: "btn primary", onclick: () => screenLeave(v.code) }, [t("leaveBack")])]),
+    ...(plays.length ? plays.map(leftPlayEl) : [el("p", { class: "hint center" }, [t("leaveNobody")])]),
+  );
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -1202,7 +1434,7 @@ function askSolo(text: string): void {
   sp.replies.unshift(r);
   showKeeper("", THINKING);
   renderSolo();
-  askKeeper(httpBase, sp.secret, q, sp.lang, sp.secretWord?.en, history).then((ans) => {
+  askKeeper(httpBase, soloTarget(), q, sp.lang, sp.secretWord?.en, history).then((ans) => {
     if (ans) { r.verdict = ans.verdict; r.reply = ans.reply; showKeeper(ans.verdict, ans.reply); }
     else { r.reply = "Wick is quiet right now."; showKeeper("", "Wick is quiet right now."); }
     if (ans) {
@@ -1383,7 +1615,8 @@ async function screenReveal(): Promise<void> {
   else kids.push(el("p", { class: "center muted" }, [t("revealFail")]));
   kids.push(...pathStats(report));
   if (report.coachKey) kids.push(el("p", { class: "path-coach" }, [t(report.coachKey)]));
-  if (guesses.length > 0) {
+  // Sharing a left word's map or path would spoil it for the rest of the chat.
+  if (guesses.length > 0 && sp.mode !== "word") {
     kids.push(el("button", {
       class: "btn primary",
       onclick: () => { void playSound("tap"); void shareMap(); },
@@ -1570,6 +1803,18 @@ function openRaceLink(run: GhostRun): void {
   screenSolo();
 }
 
+/** The word was just found: end the round and start the solved sequence. */
+function celebrateSolve(): void {
+  sp.solved = true;
+  sp.solveFresh = true;
+  sp.reaction = null;
+  if (reactionTimer !== null) { clearTimeout(reactionTimer); reactionTimer = null; }
+  void playSound("solved");
+  // The line lands on the recovery beat, after the shock, never before the result.
+  const line = solvedLine(sp.guesses.length, `${sp.mode}:${sp.puzzleNumber}`);
+  if (line && getLang() === "en") window.setTimeout(() => { if (sp.solved) toast(line); }, 900);
+}
+
 function screenSolo(): void {
   clear("dark");
   // A new board starts closed, on a fresh window into the day's pool.
@@ -1595,14 +1840,7 @@ function screenSolo(): void {
     const g: Guess = { word: text, warmth: correct ? 1 : null, correct, ...stampAction() }; // null = scoring…
     sp.guesses.unshift(g);
     if (correct) {
-      sp.solved = true;
-      sp.solveFresh = true;
-      sp.reaction = null;
-      if (reactionTimer !== null) { clearTimeout(reactionTimer); reactionTimer = null; }
-      void playSound("solved");
-      // The line lands on the recovery beat, after the shock, never before the result.
-      const line = solvedLine(sp.guesses.length, `${sp.mode}:${sp.puzzleNumber}`);
-      if (line && getLang() === "en") window.setTimeout(() => { if (sp.solved) toast(line); }, 900);
+      celebrateSolve();
       if (sp.mode === "daily") {
         track("daily_solve", { n: sp.puzzleNumber, g: sp.guesses.length });
         // 3.6: remember the day's result. It is posted only if the player taps Submit.
@@ -1615,7 +1853,7 @@ function screenSolo(): void {
     if (!correct) {
       // 3.9: the player's own last words, so the server can say how alike they are.
       const near = sp.guesses.slice(1, 1 + ROUTE.recentWindow).map((x) => x.word);
-      fetchWarmth(httpBase, sp.secret, text, sp.lang, near).then((r) => applyGuessWarmth(g, r, true, near));
+      fetchWarmth(httpBase, soloTarget(), text, sp.lang, near).then((r) => applyGuessWarmth(g, r, true, near));
     }
   };
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
@@ -1627,7 +1865,7 @@ function screenSolo(): void {
         el("span", {
           class: "solo-title",
           onclick: sp.mode === "practice" ? tapPracticeTitle : undefined,
-        }, [sp.mode === "daily" ? t("dailyTitle", sp.puzzleNumber) : t("practice")]),
+        }, [sp.mode === "daily" ? t("dailyTitle", sp.puzzleNumber) : sp.mode === "word" ? t("leaveTile") : t("practice")]),
         personalityLabUnlocked && sp.mode === "practice"
           ? el("button", {
               class: `personality-lab-toggle ${sp.personalityLabOpen ? "on" : ""}`,
@@ -1658,6 +1896,7 @@ function screenSolo(): void {
 /** Reveal the word and end the round (parity with iOS "Give up"). */
 function giveUpSolo(): void {
   if (sp.solved || sp.revealed) return;
+  if (sp.mode === "word") { void giveUpLeft(); return; }
   sp.revealed = true;
   void playSound("gaveup");
   if (sp.mode === "daily") {
@@ -1707,7 +1946,7 @@ function renderSolo(): void {
       const hasMap = sp.guesses.some((g) => g.warmth !== null);
       if (hasMap) {
         actions.push(el("button", { class: "btn secondary", onclick: () => { void screenReveal(); } }, [t("revealSeeMap")]));
-        actions.push(el("button", { class: "btn secondary", onclick: () => { void playSound("tap"); screenReplay(); } }, [t("replayShare")]));
+        if (sp.mode !== "word") actions.push(el("button", { class: "btn secondary", onclick: () => { void playSound("tap"); screenReplay(); } }, [t("replayShare")]));
       }
       if (sp.mode === "daily") {
         // A solved daily reopened later: fetch the board once to show the place.
@@ -1729,6 +1968,8 @@ function renderSolo(): void {
         actions.push(el("button", { class: `btn ${hasMap ? "secondary" : "primary"}`, onclick: () => { void shareDaily(); } }, ["📋 " + t("shareResult")]));
         actions.push(el("button", { class: "btn secondary", onclick: screenStats }, ["📊 " + t("statsTitle")]));
         actions.push(el("button", { class: "btn secondary", onclick: goHome }, [t("backHome")]));
+      } else if (sp.mode === "word") {
+        actions.unshift(...leftActions());
       } else {
         actions.push(el("button", { class: `btn ${hasMap ? "secondary" : "primary"}`, onclick: startPractice }, [t("newWord")]));
       }
@@ -1748,7 +1989,7 @@ function renderSolo(): void {
       const hasMap = sp.guesses.some((g) => g.warmth !== null);
       if (hasMap) {
         actions.push(el("button", { class: "btn secondary", onclick: () => { void screenReveal(); } }, [t("revealSeeMap")]));
-        actions.push(el("button", { class: "btn secondary", onclick: () => { void playSound("tap"); screenReplay(); } }, [t("replayShare")]));
+        if (sp.mode !== "word") actions.push(el("button", { class: "btn secondary", onclick: () => { void playSound("tap"); screenReplay(); } }, [t("replayShare")]));
       }
       if (sp.mode === "daily") {
         if (lastBoard?.n !== sp.puzzleNumber && !boardFetching) {
@@ -1769,6 +2010,8 @@ function renderSolo(): void {
         actions.push(el("button", { class: `btn ${hasMap ? "secondary" : "primary"}`, onclick: () => { void shareDaily(); } }, ["📋 " + t("shareResult")]));
         actions.push(el("button", { class: "btn secondary", onclick: screenStats }, ["📊 " + t("statsTitle")]));
         actions.push(el("button", { class: "btn secondary", onclick: goHome }, [t("backHome")]));
+      } else if (sp.mode === "word") {
+        actions.unshift(...leftActions());
       } else {
         actions.push(el("button", { class: `btn ${hasMap ? "secondary" : "primary"}`, onclick: startPractice }, [t("newWord")]));
       }
@@ -3612,6 +3855,11 @@ function boot(): void {
     }
     console.warn("[wick] old race link was malformed, ignored");
   }
+
+  // Leave a Word: /w/<code> lands here as ?w=. Kept in the address bar, so a
+  // refresh comes back to the same round.
+  const left = params.get("w")?.trim();
+  if (left) { void screenLeft(left); return; }
 
   const code = params.get("p")?.trim();
   const m = params.get("m");

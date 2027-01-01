@@ -294,6 +294,14 @@ export function inviteCopyFor(mode: InviteMode | undefined): PreviewCopy {
   };
 }
 
+/** Copy for a Leave a Word link. `null` when the word is gone. */
+export function leftWordCopy(card: { from: string; hook: string } | null): PreviewCopy {
+  return {
+    title: card?.from ? `${card.from} left a word with Wick` : "A word was left with Wick",
+    description: card?.hook || "Can you find it? Guess by meaning, or ask Wick yes or no questions.",
+  };
+}
+
 /**
  * Full HTML for `GET /p/:code?m=race|dare`. `playLink` is where a browser should land
  * to actually play (the web client, carrying the code); `appLink` is the canonical
@@ -303,11 +311,13 @@ export function inviteCopyFor(mode: InviteMode | undefined): PreviewCopy {
 export function renderInviteHtml(args: {
   code: string;
   mode?: InviteMode;
+  /** Replaces the mode's copy (Leave a Word). */
+  copy?: PreviewCopy;
   playLink: string;
   appLink: string;
   imageUrl?: string;
 }): string {
-  const { title, description } = inviteCopyFor(args.mode);
+  const { title, description } = args.copy ?? inviteCopyFor(args.mode);
   const t = escapeHtml(title);
   const d = escapeHtml(description);
   const play = escapeHtml(args.playLink);

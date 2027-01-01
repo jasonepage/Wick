@@ -142,6 +142,16 @@ describe("keeperAnswer flow (injected model)", () => {
     expect(r.source).toBe("llm");
   });
 
+  it("never shows or saves a reply the model cut off mid-sentence", async () => {
+    const cache = new AnswerCache(() => 0);
+    const cut = await keeperAnswer("zxqwv", "could it fit in your hand?", async () => ({
+      text: "No, it is usually too large for", cut: true,
+    }), "en", undefined, { cache });
+    expect(cut).toEqual({ verdict: "No", reply: "No.", source: "llm" });
+    const next = await keeperAnswer("zxqwv", "could it fit in your hand?", async () => ({ text: "No. Big hands, though?" }), "en", undefined, { cache });
+    expect(next.source).toBe("llm"); // asked again, not served from the cache
+  });
+
   it("supplies a default reason if the model says only 'I don't know'", async () => {
     const r = await keeperAnswer("zxqwv", "is it your favorite?", async () => ({ text: "I don't know." }));
     expect(r.verdict).toBe("IDK");
