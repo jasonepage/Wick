@@ -1945,17 +1945,11 @@ function renderSolo(): void {
             if (b) { lastBoard = b; if (sp.solved && sp.mode === "daily") renderSolo(); }
           });
         }
-        const me = lastBoard?.n === sp.puzzleNumber ? lastBoard.me : undefined;
-        // Not posted yet: one big tap posts it (the player's choice) and opens the board.
-        const toPost = notSubmitted(sp.puzzleNumber) ? boardResultToday() : null;
-        actions.unshift(el("button", { class: "btn primary", onclick: () => {
-          void playSound("tap");
-          if (toPost) void submitBoard(httpBase, toPost, live.kid).then(() => screenBoard());
-          else void screenBoard();
-        } }, [toPost ? "📤 " + t("boardSubmit") : "🏆 " + (me && lastBoard ? t("boardRankLine", me.rank, lastBoard.total) : t("boardOpen"))]));
+        actions.unshift(nextStep());
         actions.push(el("button", { class: `btn ${hasMap ? "secondary" : "primary"}`, onclick: () => { void shareDaily(); } }, ["📋 " + t("shareResult")]));
         actions.push(el("button", { class: "btn secondary", onclick: screenStats }, ["📊 " + t("statsTitle")]));
         actions.push(el("button", { class: "btn secondary", onclick: goHome }, [t("backHome")]));
+        actions.push(el("a", { class: "btn secondary linkbtn get-app-btn", href: APP_STORE_URL, target: "_blank", rel: "noopener" }, [t("getApp")]));
       } else if (sp.mode === "word") {
         actions.unshift(...leftActions());
       } else {
@@ -1987,17 +1981,11 @@ function renderSolo(): void {
             if (b) { lastBoard = b; if (sp.revealed && sp.mode === "daily") renderSolo(); }
           });
         }
-        const me = lastBoard?.n === sp.puzzleNumber ? lastBoard.me : undefined;
-        // Not posted yet: one big tap posts it (the player's choice) and opens the board.
-        const toPost = notSubmitted(sp.puzzleNumber) ? boardResultToday() : null;
-        actions.unshift(el("button", { class: "btn primary", onclick: () => {
-          void playSound("tap");
-          if (toPost) void submitBoard(httpBase, toPost, live.kid).then(() => screenBoard());
-          else void screenBoard();
-        } }, [toPost ? "📤 " + t("boardSubmit") : "🏆 " + (me && lastBoard ? t("boardRankLine", me.rank, lastBoard.total) : t("boardOpen"))]));
+        actions.unshift(nextStep());
         actions.push(el("button", { class: `btn ${hasMap ? "secondary" : "primary"}`, onclick: () => { void shareDaily(); } }, ["📋 " + t("shareResult")]));
         actions.push(el("button", { class: "btn secondary", onclick: screenStats }, ["📊 " + t("statsTitle")]));
         actions.push(el("button", { class: "btn secondary", onclick: goHome }, [t("backHome")]));
+        actions.push(el("a", { class: "btn secondary linkbtn get-app-btn", href: APP_STORE_URL, target: "_blank", rel: "noopener" }, [t("getApp")]));
       } else if (sp.mode === "word") {
         actions.unshift(...leftActions());
       } else {
@@ -2018,6 +2006,24 @@ function renderSolo(): void {
   renderGiveUpSlot(over);
   renderPersonalityLab();
   renderSoloLog();
+}
+
+/** The first button when a daily is over. A past puzzle leads to today's, until
+ *  that is done too; today's leads to the board. */
+function nextStep(): HTMLElement {
+  const today = todaysDaily().puzzleNumber;
+  const todayOver = ["solved", "revealed"].includes(dailyStatus(today));
+  if (sp.puzzleNumber !== today && !todayOver) {
+    return el("button", { class: "btn primary", onclick: () => { void playSound("tap"); startDaily(); } }, [`▶ ${t("todaysPuzzle")} #${today}`]);
+  }
+  const me = lastBoard?.n === sp.puzzleNumber ? lastBoard.me : undefined;
+  // Not posted yet: one big tap posts it (the player's choice) and opens the board.
+  const toPost = notSubmitted(today) ? boardResultToday() : null;
+  return el("button", { class: "btn primary", onclick: () => {
+    void playSound("tap");
+    if (toPost) void submitBoard(httpBase, toPost, live.kid).then(() => screenBoard());
+    else void screenBoard();
+  } }, [toPost ? "📤 " + t("boardSubmit") : "🏆 " + (me && lastBoard ? t("boardRankLine", me.rank, lastBoard.total) : t("boardOpen"))]);
 }
 
 /** Local-only practice instrumentation. It exposes direction, not player data,
@@ -3842,6 +3848,16 @@ function boot(): void {
       return;
     }
     console.warn("[wick] old race link was malformed, ignored");
+  }
+
+  // A puzzle's own link, for a video or a bio: guesswick.com/1483. Not /p/1483,
+  // which is a race invite and opens the iPhone app. A day to come goes Home.
+  const n = Number(/^\/(\d{1,6})$/.exec(location.pathname)?.[1]);
+  if (n) {
+    history.replaceState(null, "", "/");
+    const past = pastPuzzles().find((p) => p.puzzleNumber === n);
+    if (past) { startArchivePuzzle(past); return; }
+    if (n === todaysDaily().puzzleNumber) { startDaily(); return; }
   }
 
   // Leave a Word: /w/<code> lands here as ?w=. Kept in the address bar, so a

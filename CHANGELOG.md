@@ -10,6 +10,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Links to one puzzle (web).** `guesswick.com/1483` opens puzzle #1483
+  directly, for a video or a bio link. Today's number works too; a puzzle that
+  is not out yet opens the home page. When a past puzzle is over, the first
+  button is now today's puzzle, and every finished daily links to the iPhone
+  app. The home tagline leads with finding the word instead of racing, and the
+  page no longer scrolls sideways on phones.
 - **Leave a Word (web).** Pick a secret word, add a name and a one-line tease
   if you like, and share one link with a friend or a whole group chat. They
   hunt for it whenever they want; nobody has to be online together. The server
