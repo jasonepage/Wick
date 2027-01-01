@@ -10,6 +10,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Leave a Word (web).** Pick a secret word, add a name and a one-line tease
+  if you like, and share one link with a friend or a whole group chat. They
+  hunt for it whenever they want; nobody has to be online together. The server
+  keeps the word until a player finishes, then shows everyone's path to it.
+  Home says when someone has finished one of yours, and the end screen offers
+  to leave one back. Words are deleted after 30 days. `/metrics` has
+  `leftWords`: left, opened, finished, and how many were answered.
 - **Wick's race clues.** Live races (Quick Match and friend invites, web and
   iOS) no longer leave two stuck players staring at the clock. From 1:30,
   every 20 seconds both players get the same kind of clue at the same moment,
@@ -94,6 +101,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Wick finishes his sentences.** An answer Gemini cut off at its length cap
+  is no longer shown or saved; Wick gives just the Yes, No or Sort of. His
+  answers to questions also get the dry voice his guess reactions have.
 - **Race clues could stop after the warmer word.** If Gemini's clue list came
   back unreadable, the race had nothing left to give. The server now reads
   plain lines or a wrapped list too, asks again (up to three times) before the

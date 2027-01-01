@@ -15,7 +15,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono, type Context } from "hono";
 import { compress } from "hono/compress";
 import { WebSocketServer, type WebSocket } from "ws";
-import { renderPreviewHtml, renderInviteHtml } from "./preview.js";
+import { renderPreviewHtml, renderInviteHtml, leftWordCopy } from "./preview.js";
 import { MatchHub, type Client } from "./hub.js";
 import { parseClientFrame, type ServerFrame } from "./protocol.js";
 import { makeWordProvider } from "./words.js";
@@ -40,6 +40,7 @@ import { PushRegistry } from "./pushsubs.js";
 import { TrafficMonitor } from "./traffic.js";
 import { WeeklyTally, isColdEnough, mentionsSecret } from "./tally.js";
 import { RaceBoard, puzzleNumber } from "./board.js";
+import { LeftWords } from "./leftwords.js";
 
 // Render injects PORT at runtime — never set it by hand. `|| 8080` is a safety
 // net: an empty PORT ("") would otherwise parse to 0 (a random port Render can't
@@ -219,6 +220,20 @@ app.get("/r/:run", (c) => {
   return c.html(html);
 });
 
+// Leave a Word link. Not in the AASA below: the iPhone app cannot play these
+// yet, so the link opens the web game everywhere.
+app.get("/w/:code", (c) => {
+  const code = c.req.param("code");
+  const enc = encodeURIComponent(code);
+  return c.html(renderInviteHtml({
+    code,
+    copy: leftWordCopy(leftWords.card(code)),
+    playLink: `/?w=${enc}`,
+    appLink: `${APP_LINK_BASE}/w/${enc}`,
+    imageUrl: OG_IMAGE_URL,
+  }));
+});
+
 // Apple App Site Association for Universal Links (3.1). Served at the exact path over
 // HTTPS with no redirect, as application/json. `/p/*` is the invite surface; `/d/*`
 // keeps legacy links opening the app too. Set WICK_APPLE_APP_ID to the real
@@ -243,7 +258,7 @@ app.get("/apple-app-site-association", (c) => c.json(AASA)); // legacy root loca
 // Invite-funnel counters (3.1): created → joined, and where it leaks (expired /
 // code_taken / no_such_invite), split race vs dare. Directional, in-memory.
 const metrics = new Metrics();
-app.get("/metrics", (c) => c.json({ ...metrics.snapshot(), growth: metrics.growth() }));
+app.get("/metrics", (c) => c.json({ ...metrics.snapshot(), growth: metrics.growth(), leftWords: leftWords.stats() }));
 
 // 3.6: this week's most guessed words and most asked questions, for the Stats
 // page. Counts only, no ids; see tally.ts for the spoiler and privacy rules.
@@ -286,6 +301,53 @@ const board = new RaceBoard(Date.now);
     console.log(`[wick-api] race board kept in ${dir} (${n} entries loaded)`);
   }
 }
+
+// Leave a Word: see leftwords.ts. One link, any number of friends, no need to
+// be online together.
+const leftWords = new LeftWords(Date.now);
+{
+  const dir = process.env.WICK_DATA_DIR?.trim();
+  if (dir) {
+    const n = leftWords.persistTo(`${dir}/left-words.json`);
+    console.log(`[wick-api] left words kept in ${dir} (${n} loaded)`);
+  }
+}
+const leaveAllowed = (c: Context): boolean => httpLimiter.take(`${ipFromXff(c.req.header("x-forwarded-for"))}:leave`);
+
+// { word, lang, from?, hook?, kid, re? } → { ok, code }
+app.post("/leave", async (c) => {
+  if (!createLimiter.take(`${ipFromXff(c.req.header("x-forwarded-for"))}:leave`)) return c.json({ ok: false, reason: "rate_limited" }, 429);
+  const b = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+  if (typeof b?.word !== "string" || b.word.length > 64) return c.json({ ok: false, reason: "bad_word" }, 400);
+  const lang = langOf(b.lang);
+  touchLang(lang);
+  if (!(await validateSecret(b.word, undefined, lang)).ok) return c.json({ ok: false, reason: "bad_word" }, 400);
+  const r = leftWords.leave({ word: b.word, lang, from: b.from, hook: b.hook, kid: b.kid, re: b.re });
+  return c.json(r, r.ok ? 200 : 400);
+});
+
+// { kid } → the words this player left, with how many people finished each.
+app.post("/leave/mine", async (c) => {
+  if (!leaveAllowed(c)) return c.json({ ok: false, reason: "rate_limited" }, 429);
+  const b = (await c.req.json().catch(() => null)) as { kid?: unknown } | null;
+  return c.json({ ok: true, words: leftWords.mine(b?.kid) });
+});
+
+// { kid } → the link as this player may see it (the word only once finished).
+app.post("/leave/:code/open", async (c) => {
+  if (!leaveAllowed(c)) return c.json({ ok: false, reason: "rate_limited" }, 429);
+  const b = (await c.req.json().catch(() => null)) as { kid?: unknown } | null;
+  const view = leftWords.open(c.req.param("code"), b?.kid);
+  return view ? c.json({ ok: true, view }) : c.json({ ok: false, reason: "gone" }, 404);
+});
+
+// { kid, name?, guesses: [{ w, s }], q, gu? } → the word and everyone's paths.
+app.post("/leave/:code/done", async (c) => {
+  if (!leaveAllowed(c)) return c.json({ ok: false, reason: "rate_limited" }, 429);
+  const b = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+  const r = leftWords.finish(c.req.param("code"), { kid: b?.kid, name: b?.name, guesses: b?.guesses, q: b?.q, gu: b?.gu });
+  return c.json(r, r.ok ? 200 : r.reason === "gone" ? 404 : 400);
+});
 
 // A finished daily: { n, g, h, ms, lang, kid, r, gu? }. `gu: true` is a
 // give-up. One entry per id per day; the first one counts. Returns the player's rank and auto name.
@@ -363,9 +425,13 @@ app.post("/warmth", async (c) => {
   } catch {
     return c.json({ error: "bad_json" }, 400);
   }
-  const secret = (body as { secret?: unknown }).secret;
+  // A Leave a Word round sends the link's `code`: the player must not know the secret.
+  const code = (body as { code?: unknown }).code;
+  const left = code === undefined ? null : leftWords.secretOf(code);
+  if (code !== undefined && !left) return c.json({ error: "gone" }, 404);
+  const secret = left?.word ?? (body as { secret?: unknown }).secret;
   const guess = (body as { guess?: unknown }).guess;
-  const lang = langOf((body as { lang?: unknown }).lang);
+  const lang = left?.lang ?? langOf((body as { lang?: unknown }).lang);
   if (typeof secret !== "string" || typeof guess !== "string") {
     return c.json({ error: "secret and guess required" }, 400);
   }
@@ -381,6 +447,7 @@ app.post("/warmth", async (c) => {
     return c.json({ score: null, notAWord: true });
   }
   const result = await warmthScore(secret, guess, undefined, lang);
+  if (left && result.source === "exact") return c.json({ ...result, lang, word: secret });
   // Weekly Stats (3.6): only cool-or-colder guesses, never the answer.
   if (isColdEnough(result) && guess.trim().toLowerCase() !== secret.trim().toLowerCase()) {
     tally.add("guess", guess, lang, { source: ip });
@@ -536,7 +603,10 @@ app.post("/keeper", async (c) => {
   } catch {
     return c.json({ error: "bad_json" }, 400);
   }
-  const secret = (body as { secret?: unknown }).secret;
+  const code = (body as { code?: unknown }).code; // Leave a Word, as in /warmth
+  const left = code === undefined ? null : leftWords.secretOf(code);
+  if (code !== undefined && !left) return c.json({ error: "gone" }, 404);
+  const secret = left?.word ?? (body as { secret?: unknown }).secret;
   const question = (body as { question?: unknown }).question;
   if (typeof secret !== "string" || typeof question !== "string") {
     return c.json({ error: "secret and question required" }, 400);
@@ -546,7 +616,7 @@ app.post("/keeper", async (c) => {
   }
   // A round in another language sends { lang, secretEn }: the secret in that
   // language plus its English form, so neither form can leak.
-  const lang = langOf((body as { lang?: unknown }).lang);
+  const lang = left?.lang ?? langOf((body as { lang?: unknown }).lang);
   const secretEnRaw = (body as { secretEn?: unknown }).secretEn;
   const secretEn = typeof secretEnRaw === "string" && secretEnRaw.length <= 64 ? secretEnRaw : undefined;
   // 3.7: the round's earlier questions and verdicts, oldest first, as
@@ -891,6 +961,7 @@ function shutdown() {
   pushRegistry?.saveNow();
   tally.saveNow();
   board.saveNow();
+  leftWords.saveNow();
   apns?.close();
   wss.close();
   server.close();
