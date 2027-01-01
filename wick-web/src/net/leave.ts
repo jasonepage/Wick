@@ -7,7 +7,9 @@
 export interface LeftPlay { name: string; g: number; q: number; gu: boolean; path: { w: string; s: number }[] }
 export interface LeftView {
   code: string; lang: string; from: string; hook: string; mine: boolean; done: boolean;
-  word?: string; plays?: LeftPlay[];
+  word?: string;
+  /** The latest results; `total` counts everyone who finished. */
+  plays?: LeftPlay[]; total?: number;
 }
 export interface MyLeftWord { code: string; word: string; plays: number }
 /** `reason` is the server's, or "offline" when it could not be reached. */

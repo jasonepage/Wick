@@ -30,8 +30,6 @@ export const TABLES: Record<Lang, Record<string, string>> = {
   "en": {
     // Leave a Word
     "leaveTile": "Leave a Word",
-    "leaveTileSub": "Pick a word for your friends to find",
-    "leaveNews": "New results: %d",
     "leaveIntro": "Pick a secret word and Wick will guard it. Send the link to one friend or a whole group chat.",
     "leaveWordPh": "Your secret word",
     "leaveNamePh": "Your name (optional)",
@@ -43,6 +41,7 @@ export const TABLES: Record<Lang, Record<string, string>> = {
     "leaveShareText": "I left you a word with Wick. Can you find it?",
     "leaveMine": "Words you left",
     "leaveFinished": "Finished: %d",
+    "leaveLatest": "Showing the latest %d",
     "leaveFrom": "%@ left a word with Wick",
     "leaveSomeone": "Someone",
     "leaveStart": "Find the word",
@@ -655,8 +654,6 @@ export const TABLES: Record<Lang, Record<string, string>> = {
   "es": {
     // Leave a Word
     "leaveTile": "Deja una palabra",
-    "leaveTileSub": "Elige una palabra para que la encuentren tus amigos",
-    "leaveNews": "Resultados nuevos: %d",
     "leaveIntro": "Elige una palabra secreta y Wick la guardará. Envía el enlace a un amigo o a todo el grupo.",
     "leaveWordPh": "Tu palabra secreta",
     "leaveNamePh": "Tu nombre (opcional)",
@@ -668,6 +665,7 @@ export const TABLES: Record<Lang, Record<string, string>> = {
     "leaveShareText": "Te dejé una palabra con Wick. ¿Puedes encontrarla?",
     "leaveMine": "Palabras que dejaste",
     "leaveFinished": "Terminaron: %d",
+    "leaveLatest": "Se muestran los últimos %d",
     "leaveFrom": "%@ dejó una palabra con Wick",
     "leaveSomeone": "Alguien",
     "leaveStart": "Encontrar la palabra",
@@ -1280,8 +1278,6 @@ export const TABLES: Record<Lang, Record<string, string>> = {
   "fr": {
     // Leave a Word
     "leaveTile": "Laisse un mot",
-    "leaveTileSub": "Choisis un mot que tes amis devront trouver",
-    "leaveNews": "Nouveaux résultats : %d",
     "leaveIntro": "Choisis un mot secret et Wick le gardera. Envoie le lien à un ami ou à tout un groupe.",
     "leaveWordPh": "Ton mot secret",
     "leaveNamePh": "Ton nom (facultatif)",
@@ -1293,6 +1289,7 @@ export const TABLES: Record<Lang, Record<string, string>> = {
     "leaveShareText": "Je t'ai laissé un mot chez Wick. Sauras-tu le trouver ?",
     "leaveMine": "Les mots que tu as laissés",
     "leaveFinished": "Terminé : %d",
+    "leaveLatest": "Les %d plus récents",
     "leaveFrom": "%@ a laissé un mot chez Wick",
     "leaveSomeone": "Quelqu'un",
     "leaveStart": "Trouver le mot",
@@ -1905,8 +1902,6 @@ export const TABLES: Record<Lang, Record<string, string>> = {
   "it": {
     // Leave a Word
     "leaveTile": "Lascia una parola",
-    "leaveTileSub": "Scegli una parola da far trovare ai tuoi amici",
-    "leaveNews": "Nuovi risultati: %d",
     "leaveIntro": "Scegli una parola segreta e Wick la custodirà. Manda il link a un amico o a tutto il gruppo.",
     "leaveWordPh": "La tua parola segreta",
     "leaveNamePh": "Il tuo nome (facoltativo)",
@@ -1918,6 +1913,7 @@ export const TABLES: Record<Lang, Record<string, string>> = {
     "leaveShareText": "Ti ho lasciato una parola da Wick. Riesci a trovarla?",
     "leaveMine": "Parole che hai lasciato",
     "leaveFinished": "Finito: %d",
+    "leaveLatest": "Ultimi %d mostrati",
     "leaveFrom": "%@ ha lasciato una parola da Wick",
     "leaveSomeone": "Qualcuno",
     "leaveStart": "Trova la parola",
@@ -2530,8 +2526,6 @@ export const TABLES: Record<Lang, Record<string, string>> = {
   "de": {
     // Leave a Word
     "leaveTile": "Hinterlass ein Wort",
-    "leaveTileSub": "Wähle ein Wort, das deine Freunde finden sollen",
-    "leaveNews": "Neue Ergebnisse: %d",
     "leaveIntro": "Wähle ein geheimes Wort und Wick hütet es. Schick den Link an eine Person oder die ganze Gruppe.",
     "leaveWordPh": "Dein geheimes Wort",
     "leaveNamePh": "Dein Name (optional)",
@@ -2543,6 +2537,7 @@ export const TABLES: Record<Lang, Record<string, string>> = {
     "leaveShareText": "Ich habe dir ein Wort bei Wick hinterlassen. Findest du es?",
     "leaveMine": "Deine hinterlassenen Wörter",
     "leaveFinished": "Fertig: %d",
+    "leaveLatest": "Die neuesten %d",
     "leaveFrom": "%@ hat ein Wort bei Wick hinterlassen",
     "leaveSomeone": "Jemand",
     "leaveStart": "Finde das Wort",
@@ -3155,8 +3150,6 @@ export const TABLES: Record<Lang, Record<string, string>> = {
   "zh": {
     // Leave a Word
     "leaveTile": "留一个词",
-    "leaveTileSub": "选一个词，让朋友来找",
-    "leaveNews": "新结果：%d",
     "leaveIntro": "选一个秘密单词，Wick 会替你守住。把链接发给一位朋友或整个群聊。",
     "leaveWordPh": "你的秘密单词",
     "leaveNamePh": "你的名字（可选）",
@@ -3168,6 +3161,7 @@ export const TABLES: Record<Lang, Record<string, string>> = {
     "leaveShareText": "我在 Wick 那里给你留了一个词。你能找到吗？",
     "leaveMine": "你留下的词",
     "leaveFinished": "已完成：%d",
+    "leaveLatest": "显示最近 %d 条",
     "leaveFrom": "%@ 在 Wick 那里留了一个词",
     "leaveSomeone": "有人",
     "leaveStart": "去找这个词",

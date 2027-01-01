@@ -14,8 +14,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   if you like, and share one link with a friend or a whole group chat. They
   hunt for it whenever they want; nobody has to be online together. The server
   keeps the word until a player finishes, then shows everyone's path to it.
-  Home says when someone has finished one of yours, and the end screen offers
-  to leave one back. Words are deleted after 30 days. `/metrics` has
+  Any number of people can finish one link; the latest 50 results are shown.
+  The end screen offers to leave one back. Not on the home screen: it opens
+  from a link only. Words are deleted after 30 days. `/metrics` has
   `leftWords`: left, opened, finished, and how many were answered.
 - **Wick's race clues.** Live races (Quick Match and friend invites, web and
   iOS) no longer leave two stuck players staring at the clock. From 1:30,

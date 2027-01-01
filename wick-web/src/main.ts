@@ -702,9 +702,8 @@ function screenHome(): void {
         el("div", { class: "today-play" }, [homeIcon("play"), el("span", {}, [t("playNow")])]),
       ]),
 
-      // grid: Leave a Word leads (it needs nobody else online), then the live race
+      // grid: the live race leads
       el("div", { class: "menu-grid" }, [
-        tile("leave", "letter", t("leaveTile"), t("leaveTileSub"), () => screenLeave()),
         raceTile(),
         tile("practice", "dice", t("practice"), t("homePlayAnytime"), startPractice),
         tile("past", "clock", t("pastPuzzles"), t("homeReplayAnyDay"), screenArchive),
@@ -725,16 +724,14 @@ function screenHome(): void {
       ]),
     ]),
   );
-  void showLeftNews();
 }
 
-type HomeIcon = "letter" | "play" | "flag" | "dice" | "clock" | "bars" | "trophy" | "speaker" | "speakerOff";
+type HomeIcon = "play" | "flag" | "dice" | "clock" | "bars" | "trophy" | "speaker" | "speakerOff";
 
 /** Small one color icons drawn inline, so they look the same on every
  *  computer and phone (emoji do not). They take the text color. */
 function homeIcon(name: HomeIcon): SVGSVGElement {
   const paths: Record<HomeIcon, string> = {
-    letter: '<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4.5 7.5l7.5 6 7.5-6"/>',
     play: '<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/>',
     flag: '<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/>',
     dice: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/>',
@@ -1012,7 +1009,6 @@ function showKeeper(verdict: string, reply: string): void {
 
 const LEAVE_NAME_KEY = "wick.leave.name";
 /** How many finished plays this player has already looked at, per word. */
-const leftSeenKey = (code: string): string => `wick.leave.seen.${code}`;
 function stored(key: string): string { try { return localStorage.getItem(key) ?? ""; } catch { return ""; } }
 function store(key: string, v: string): void { try { localStorage.setItem(key, v); } catch { /* storage off */ } }
 
@@ -1042,15 +1038,6 @@ function leaveField(label: string, max: number, value = ""): HTMLInputElement {
   const f = el("input", { class: "field", placeholder: label, maxLength: max, value, autocomplete: "off" });
   f.setAttribute("aria-label", label);
   return f;
-}
-
-/** Home: say so when someone has finished a word this player left. */
-async function showLeftNews(): Promise<void> {
-  const r = await myLeftWords(httpBase, live.kid);
-  if (!r.ok) return;
-  const fresh = r.words.reduce((n, w) => n + Math.max(0, w.plays - Number(stored(leftSeenKey(w.code)))), 0);
-  const sub = document.querySelector<HTMLElement>(".tile.leave .tile-sub");
-  if (fresh > 0 && sub) { sub.textContent = t("leaveNews", fresh); sub.classList.add("news"); }
 }
 
 /** Pick a word. `re` is the code of the word this one answers. */
@@ -1195,8 +1182,8 @@ function leftPlayEl(p: LeftPlay): HTMLElement {
 }
 
 function drawLeftResults(card: HTMLElement, v: LeftView): void {
-  const plays = v.plays ?? [];
-  if (v.mine) store(leftSeenKey(v.code), String(plays.length));
+  const plays = [...(v.plays ?? [])].reverse(); // newest first
+  const total = v.total ?? plays.length;
   const share = el("button", { class: "btn primary", onclick: () => void shareInvite(leftURL(v.code), t("leaveShareText")) }, [t("leaveShare")]);
   card.replaceChildren(
     leaveHead(t("leaveTile")),
@@ -1206,6 +1193,7 @@ function drawLeftResults(card: HTMLElement, v: LeftView): void {
     ...(v.mine
       ? [share, el("p", { class: "leave-link" }, [leftURL(v.code)]), el("p", { class: "hint" }, [t("leaveReadySub")])]
       : [el("button", { class: "btn primary", onclick: () => screenLeave(v.code) }, [t("leaveBack")])]),
+    ...(total > plays.length ? [el("p", { class: "hint center" }, [`${t("leaveFinished", total)} · ${t("leaveLatest", plays.length)}`])] : []),
     ...(plays.length ? plays.map(leftPlayEl) : [el("p", { class: "hint center" }, [t("leaveNobody")])]),
   );
 }

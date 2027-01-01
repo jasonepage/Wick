@@ -1273,10 +1273,6 @@ button.path-tile:focus-visible { outline: 3px solid var(--gold); outline-offset:
 @media (prefers-reduced-motion: reduce) { .talk.pop, .chip.pop, .hero.hit-pop { animation: none; } }
 
 /* Leave a Word */
-.menu-grid .tile.leave { grid-column: 1 / -1; min-height: 112px; }
-.menu-grid .tile.leave .tile-title { font-size: 1.4rem; }
-.tile.leave::before { background: radial-gradient(circle, rgba(var(--p-hot), 0.30), transparent 70%); }
-.tile-sub.news { opacity: 1; font-weight: 800; color: rgb(var(--p-hot)); }
 .leave-wick { display: flex; justify-content: center; }
 .leave-form, .leave-list { display: flex; flex-direction: column; gap: 10px; width: 100%; }
 .leave-hook { text-align: center; font-size: 1.15rem; font-weight: 700; margin: 0; overflow-wrap: anywhere; }
