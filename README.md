@@ -124,9 +124,6 @@ requests except the in-memory match rooms and the embedding cache.
 | `GET /stats/weekly?lang=` | | `{ week, resetsAt, lang, guesses, questions }` | This week's top guesses and most asked questions, counts only. Resets Monday 00:00 UTC. A row shows once three different senders have sent it. Cached for five minutes. |
 | `WS /match?kid=` | frames in `protocol.ts` | frames | Live Race. Up: `queue` (with an optional `lang`), `guess`, `question`, `heartbeat`. Down: `paired`, `state`, `scored`, `result`. Two players with different languages race the same concept, each hunting and scored in their own; `result` carries every language in play. |
 | `GET /p/:code`, `/r/:run`, `/d/:code` | | HTML | Share links. An installed app opens them via Universal Links; a browser gets a preview page that bounces into the web game. No link ever carries a word. |
-| `POST /leave` | `{ word, lang, from?, hook?, kid, re? }` | `{ ok, code }` | Leave a Word: store a secret word behind a link. `/warmth` and `/keeper` take that `code` in place of `secret`. |
-| `POST /leave/:code/open`, `/leave/:code/done`, `/leave/mine` | `{ kid, ... }` | `{ ok, view }` or `{ ok, words }` | Open a left word, finish it, or list your own. The word and the paths come back only to its sender and to players who have finished. |
-| `GET /w/:code` | | HTML | The Leave a Word link: a preview page that bounces into the web game. |
 | `GET /live` | | `{ racing, waiting }` | How many people are racing or waiting right now, for the Race screen. Bots are not counted. Cached for five seconds. |
 | `GET /metrics` | | JSON | In-memory counters for the share and invite funnel. Cleared on restart. |
 | `GET /healthz` | | JSON | Readiness, including whether the rank vocabulary has finished embedding. |

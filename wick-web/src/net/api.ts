@@ -18,18 +18,11 @@ export interface WarmthResult {
   /** 3.9: how alike this guess is to each word sent as `near`, same order.
    *  Missing when the server has no embeddings. */
   near?: (number | null)[];
-  /** Leave a Word: the guess was right, and this is the word. */
-  word?: string;
 }
-
-/** What a solo round is about: the secret itself, or a Leave a Word link's code
- *  (the player must not know that secret, so the server looks it up). */
-export type RoundTarget = string | { code: string };
-const targetBody = (x: RoundTarget) => (typeof x === "string" ? { secret: x } : x);
 
 export async function fetchWarmth(
   httpBase: string,
-  target: RoundTarget,
+  secret: string,
   guess: string,
   /** The round's play language; the server ranks against that language's list. */
   lang: string = "en",
@@ -40,15 +33,14 @@ export async function fetchWarmth(
     const res = await fetch(`${httpBase}/warmth`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(near.length > 0 ? { ...targetBody(target), guess, lang, near } : { ...targetBody(target), guess, lang }),
+      body: JSON.stringify(near.length > 0 ? { secret, guess, lang, near } : { secret, guess, lang }),
     });
     if (!res.ok) return null;
-    const json = (await res.json()) as { score?: unknown; rank?: unknown; notAWord?: unknown; near?: unknown; word?: unknown };
+    const json = (await res.json()) as { score?: unknown; rank?: unknown; notAWord?: unknown; near?: unknown };
     if (json.notAWord === true) return "not_a_word";
     if (typeof json.score !== "number") return null;
     const out: WarmthResult = { score: json.score, rank: typeof json.rank === "number" ? json.rank : null };
     if (Array.isArray(json.near)) out.near = json.near.map((x) => (typeof x === "number" ? x : null));
-    if (typeof json.word === "string") out.word = json.word;
     return out;
   } catch {
     return null;
@@ -110,7 +102,7 @@ export interface AskedTurn {
 /** Ask the Keeper a question about the secret. Returns null on failure. */
 export async function askKeeper(
   httpBase: string,
-  target: RoundTarget,
+  secret: string,
   question: string,
   /** The round's play language, plus the English form of the secret (the
    *  server leak-checks both forms). */
@@ -124,7 +116,7 @@ export async function askKeeper(
     const res = await fetch(`${httpBase}/keeper`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ...targetBody(target), question, lang, secretEn, history }),
+      body: JSON.stringify({ secret, question, lang, secretEn, history }),
     });
     if (!res.ok) return null;
     const json = (await res.json()) as { verdict?: unknown; reply?: unknown };
