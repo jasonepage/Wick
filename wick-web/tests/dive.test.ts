@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { addsToVerdict } from "../src/net/api.ts";
 import { GUESS_IDEAS } from "../src/game/guessideas.ts";
-import { closerSlots, depthOf, flight, wordUnder } from "../src/game/dive.ts";
+import { closerSlots, depthOf, flight, overlaps, wordUnder } from "../src/game/dive.ts";
 
 const w = (word: string, rank: number) => ({ word, rank, color: "#fff" });
 
@@ -28,7 +29,7 @@ test("the scenery and the word ideas never show a daily or practice answer", () 
   const pool: Record<string, string>[] = read("dailyPool");
   for (const [lang, words] of Object.entries(read("diveWords") as Record<string, string[]>)) {
     const answers = new Set(pool.map((w) => w[lang]!.toLowerCase()));
-    assert.ok(words.length >= 500, lang);
+    assert.ok(words.length >= 150, lang);
     const ideas = GUESS_IDEAS[lang as keyof typeof GUESS_IDEAS];
     assert.ok(ideas.length >= 20, lang);
     assert.deepEqual([...words, ...ideas].filter((w) => answers.has(w.toLowerCase())), [], lang);
@@ -48,4 +49,20 @@ test("a tap guesses the front word, or the nearest within a fingertip", () => {
   assert.equal(wordUnder(field, 5, 0), "front");
   assert.equal(wordUnder(field, 228, 0), "far");
   assert.equal(wordUnder(field, 100, 0), null);
+});
+
+test("two words touch only when their boxes do, gap included", () => {
+  const box = (x: number, y: number) => ({ x, y, w: 40, h: 20 });
+  assert.equal(overlaps(box(0, 0), box(39, 0), 0), true);
+  assert.equal(overlaps(box(0, 0), box(41, 0), 0), false);
+  assert.equal(overlaps(box(0, 0), box(41, 0), 9), true);
+  assert.equal(overlaps(box(0, 0), box(0, 21), 0), false);
+});
+
+test("a reply that only repeats the verdict is not shown twice", () => {
+  assert.equal(addsToVerdict("Yes.", "Yes", "Yes"), false);
+  assert.equal(addsToVerdict("Sí.", "Yes", "Sí"), false);
+  assert.equal(addsToVerdict("是。", "Yes", "是"), false);
+  assert.equal(addsToVerdict("", "No", "No"), false);
+  assert.equal(addsToVerdict("Yes, sadly.", "Yes", "Yes"), true);
 });

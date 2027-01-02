@@ -1,31 +1,208 @@
 #!/usr/bin/env python3
-"""Background words for the dive (src/game/dive.ts) -> src/game/diveWords.json.
+"""The floating words of the dive (src/game/dive.ts) -> src/game/diveWords.json.
 
-Takes ordinary words from the server's rank vocabulary in each play language.
-No word that can be a puzzle answer is included, so a word on screen is never
-the secret, and nothing crude is. usage: python3 scripts/build-dive-words.py"""
-import json, os, random, re
-here = os.path.dirname(os.path.abspath(__file__)); api = here + "/../../wick-api/src/"; N = 600
-pool = json.load(open(here + "/../src/game/dailyPool.json"))
-# Stems, matched at the start of a word, in all the languages at once.
-NO = """sex porn rape rapi raping nazi suicid murder kill bitch shit fuck ass asses asshole slut whore dick cock terror slave genocid holoca abort
-naked nude breast boob penis vagin trump biden obama clinton putin hitler cocain heroin gun shoot cancer racis gay lesb jew muslim islam christ catho assault abus
-tortur crap damn hell bastard israel palest gaza isis babe dead death die dying died cunt tits pussy blood drug weapon bomb victim attack violen virgin
-puta puto mierd joder follar coño polla culo cabr pendej verga matar mata muert asesin viola drog droga arma bomba vìct víctim ataqu sangre negro negra judi musulm cristian
-putain merde salop encul conne connard bite couill nique chatte cul mort tuer tué meurtr viol drogue arme victim attaqu sang noir juif musulm chrét chreti esclav suicid
-merda cazz stronz figa troia puttan culo fott vaffan morte morti morto ucci omicid stupr droga armi arma bomb vittim attacc sangu negr ebre musulm schiav
-scheiß scheiss fick arsch hure nutte fotz schwanz möse tod tot töt mord mörd verge drogen waffe opfer angriff blut neger jude jüd moslem muslim christ sklav selbstmord krieg
-war wars guerra guerre krieg isra usa russ ukrain hamas afd nsdap ss sexo sexe sesso
-sarkozy berlusconi renzi jesús jésus gesù arabe race flüchtling gewalt crimen enfermedad malatt krankheit prison prigion died killer corps bomber bloody devil hated""".split()
-bad = re.compile("^(" + "|".join(map(re.escape, NO)) + ")", re.I)
-ZH = "死杀性奸妓毒枪血战军党政共习毛台独藏疆警犯罪尸裸屎尿操逼鸡贱妈爆炸恐怖暴自杀日美俄朝韩国疫病癌习近平主席社会主义革命民主示威抗议法轮黑屁监牺武斗领"
-# English is the 046-wick-dive video's own hand-checked list, kept as it is in the file.
-old = json.load(open(here + "/../src/game/diveWords.json"))
-out = {"en": [w for w in old["en"] if w not in {p["en"] for p in pool} and not bad.match(w)]}
-for lang in ("es", "fr", "it", "de", "zh"):
-    raw = re.search(r"RAW = `(.*?)`", open(api + f"rankvocab/{lang}.ts").read(), re.S).group(1).split()
+Everyday things worth guessing, picked by hand, one row per thing. A word that
+can be a puzzle answer in its language is left out, so a word on screen is
+never the secret. usage: python3 scripts/build-dive-words.py"""
+import json, os
+game = os.path.dirname(os.path.abspath(__file__)) + "/../src/game/"
+LANGS = ("en", "es", "fr", "it", "de", "zh")
+ROWS = """
+airport aeropuerto aéroport aeroporto flughafen 机场
+alarm alarma alarme allarme alarm 警报
+alphabet alfabeto alphabet alfabeto alphabet 字母
+aquarium acuario aquarium acquario aquarium 水族馆
+artist artista artiste artista künstler 画家
+astronaut astronauta astronaute astronauta astronaut 宇航员
+aunt tía tante zia tante 阿姨
+baby bebé bébé bambino baby 宝宝
+backpack mochila cartable zaino rucksack 背包
+bakery panadería boulangerie panetteria bäckerei 面包店
+balcony balcón balcon balcone balkon 阳台
+bank banco banque banca bank 银行
+battery batería batterie batteria batterie 电池
+beard barba barbe barba bart 胡子
+beaver castor castor castoro biber 河狸
+bench banco banc panchina bank 长椅
+birthday cumpleaños anniversaire compleanno geburtstag 生日
+biscuit galleta biscuit biscotto keks 饼干
+blouse blusa blouse camicetta bluse 衬衫
+bracelet pulsera bracelet braccialetto armband 手镯
+breakfast desayuno déjeuner colazione frühstück 早餐
+brick ladrillo brique mattone ziegel 砖头
+brother hermano frère fratello bruder 兄弟
+bubble burbuja bulle bolla blase 气泡
+button botón bouton bottone knopf 按钮
+cabbage repollo chou cavolo kohl 白菜
+cabin cabaña cabane capanna hütte 小屋
+cactus cactus cactus cactus kaktus 仙人掌
+calendar calendario calendrier calendario kalender 日历
+camera cámara caméra fotocamera kamera 相机
+campfire hoguera feu falò lagerfeuer 篝火
+canoe canoa canoë canoa kanu 独木舟
+captain capitán capitaine capitano kapitän 船长
+cardboard cartón carton cartone pappe 纸板
+carnival carnaval carnaval carnevale karneval 嘉年华
+cartoon caricatura dessin cartone zeichentrick 动画
+ceiling techo plafond soffitto decke 天花板
+cereal cereal céréale cereale müsli 麦片
+chess ajedrez échecs scacchi schach 象棋
+chimney chimenea cheminée camino schornstein 烟囱
+circus circo cirque circo zirkus 马戏团
+closet armario placard armadio schrank 衣柜
+clown payaso clown pagliaccio clown 小丑
+computer ordinador ordinateur computer computer 电脑
+concert concierto concert concerto konzert 音乐会
+cotton algodón coton cotone baumwolle 棉花
+couch sofá canapé divano sofa 沙发
+cousin primo cousin cugino cousin 表弟
+cowboy vaquero cowboy cowboy cowboy 牛仔
+cream crema crème panna sahne 奶油
+cube cubo cube cubo würfel 方块
+dance baile danse danza tanz 舞蹈
+dentist dentista dentiste dentista zahnarzt 牙医
+desk escritorio bureau scrivania schreibtisch 书桌
+dictionary diccionario dictionnaire dizionario wörterbuch 字典
+dinner cena dîner cena abendessen 晚餐
+dinosaur dinosaurio dinosaure dinosauro dinosaurier 恐龙
+doctor médico docteur medico arzt 医生
+doll muñeca poupée bambola puppe 娃娃
+dream sueño rêve sogno traum 梦境
+driver conductor chauffeur autista fahrer 司机
+drawing dibujo dessin disegno zeichnung 图画
+elevator ascensor ascenseur ascensore aufzug 电梯
+engineer ingeniero ingénieur ingegnere ingenieur 工程师
+envelope sobre enveloppe busta umschlag 信封
+farmer granjero fermier contadino bauer 农民
+feather pluma plume piuma feder 羽毛
+fence valla clôture recinto zaun 篱笆
+ferry ferry ferry traghetto fähre 渡轮
+festival festival festival festival festival 节日
+field campo champ campo feld 田野
+film película film film film 电影
+firework petardo pétard petardo feuerwerk 烟花
+flag bandera drapeau bandiera flagge 旗帜
+friend amigo ami amico freund 朋友
+fridge nevera frigo frigorifero kühlschrank 冰箱
+fruit fruta fruit frutta obst 水果
+garage garaje garage garage garage 车库
+gift regalo cadeau regalo geschenk 礼物
+glasses gafas lunettes occhiali brille 眼镜
+glue pegamento colle colla kleber 胶水
+grandmother abuela grand-mère nonna oma 奶奶
+greenhouse invernadero serre serra gewächshaus 温室
+hamburger hamburguesa hamburger hamburger hamburger 汉堡
+hero héroe héros eroe held 英雄
+hockey hockey hockey hockey hockey 曲棍球
+holiday vacaciones vacances vacanza urlaub 假期
+hotel hotel hôtel albergo hotel 酒店
+igloo iglú igloo igloo iglu 冰屋
+jam mermelada confiture marmellata marmelade 果酱
+jeans vaqueros jean jeans jeans 牛仔裤
+jewel joya bijou gioiello juwel 珠宝
+joke chiste blague barzelletta witz 笑话
+karate karate karaté karate karate 空手道
+kettle tetera bouilloire bollitore kessel 水壶
+keyboard teclado clavier tastiera tastatur 键盘
+kitten gatito chaton gattino kätzchen 小猫
+lawn césped pelouse prato rasen 草坪
+lemonade limonada limonade limonata limonade 柠檬水
+luggage equipaje bagage bagaglio gepäck 行李
+lunch almuerzo repas pranzo mittagessen 午餐
+magazine revista magazine rivista zeitschrift 杂志
+magic magia magie magia magie 魔术
+mask máscara masque maschera maske 面具
+mayor alcalde maire sindaco bürgermeister 市长
+medal medalla médaille medaglia medaille 奖牌
+melon melón melon melone melone 甜瓜
+mermaid sirena sirène sirena meerjungfrau 美人鱼
+microphone micrófono microphone microfono mikrofon 麦克风
+mitten manopla moufle muffola fäustling 手套
+mosquito mosquito moustique zanzara mücke 蚊子
+mushroom champiñón champignon fungo pilz 蘑菇
+napkin servilleta serviette tovagliolo serviette 餐巾
+nest nido nid nido nest 鸟巢
+newspaper periódico journal giornale zeitung 报纸
+nurse enfermera infirmière infermiera krankenschwester 护士
+oven horno four forno ofen 烤箱
+paint pintura peinture vernice farbe 油漆
+pancake tortita crêpe frittella pfannkuchen 煎饼
+panda panda panda panda panda 熊猫
+passport pasaporte passeport passaporto reisepass 护照
+peanut cacahuete cacahuète arachide erdnuss 花生
+pepper pimienta poivre pepe pfeffer 胡椒
+photograph fotografía photographie fotografia foto 照片
+picnic picnic pique-nique picnic picknick 野餐
+pilot piloto pilote pilota pilot 飞行员
+pirate pirata pirate pirata pirat 海盗
+pizza pizza pizza pizza pizza 披萨
+playground parque aire giostra spielplatz 操场
+poem poema poème poesia gedicht 诗歌
+postcard postal carte cartolina postkarte 明信片
+prince príncipe prince principe prinz 王子
+puppet marioneta marionnette burattino marionette 木偶
+puppy cachorro chiot cucciolo welpe 小狗
+puzzle rompecabezas puzzle rompicapo puzzle 拼图
+radio radio radio radio radio 收音机
+restaurant restaurante restaurant ristorante restaurant 餐厅
+robot robot robot robot roboter 机器人
+sailor marinero marin marinaio matrose 水手
+sandwich bocadillo sandwich panino sandwich 三明治
+sauce salsa sauce salsa soße 酱汁
+sausage salchicha saucisse salsiccia wurst 香肠
+scientist científico scientifique scienziato wissenschaftler 科学家
+shadow sombra ombre ombra schatten 影子
+shelf estante étagère scaffale regal 架子
+shower ducha douche doccia dusche 淋浴
+singer cantante chanteur cantante sänger 歌手
+sister hermana sœur sorella schwester 姐妹
+skateboard monopatín skateboard skateboard skateboard 滑板
+ski esquí ski sci ski 滑雪
+smile sonrisa sourire sorriso lächeln 微笑
+snowman muñeco bonhomme pupazzo schneemann 雪人
+soccer fútbol football calcio fußball 足球
+spaceship nave vaisseau astronave raumschiff 飞船
+sponge esponja éponge spugna schwamm 海绵
+stairs escalera escalier scala treppe 楼梯
+station estación gare stazione bahnhof 车站
+stove estufa poêle fornello herd 炉子
+straw paja paille paglia stroh 吸管
+suitcase maleta valise valigia koffer 箱子
+surfer surfista surfeur surfista surfer 冲浪
+swan cisne cygne cigno schwan 天鹅
+sword espada épée spada schwert 宝剑
+syrup jarabe sirop sciroppo sirup 糖浆
+taxi taxi taxi taxi taxi 出租车
+teacher profesor professeur maestro lehrer 老师
+team equipo équipe squadra team 球队
+telephone teléfono téléphone telefono telefon 电话
+tennis tenis tennis tennis tennis 网球
+tent tienda tente tenda zelt 帐篷
+theater teatro théâtre teatro theater 剧院
+ticket billete billet biglietto fahrkarte 车票
+toast tostada toast toast toast 吐司
+tractor tractor tracteur trattore traktor 拖拉机
+tunnel túnel tunnel tunnel tunnel 隧道
+twin gemelo jumeau gemello zwilling 双胞胎
+uncle tío oncle zio onkel 叔叔
+uniform uniforme uniforme uniforme uniform 制服
+vegetable verdura légume verdura gemüse 蔬菜
+velvet terciopelo velours velluto samt 天鹅绒
+waiter camarero serveur cameriere kellner 服务员
+wallet cartera portefeuille portafoglio brieftasche 钱包
+wedding boda mariage matrimonio hochzeit 婚礼
+wizard mago sorcier mago zauberer 巫师
+wool lana laine lana wolle 羊毛
+yogurt yogur yaourt yogurt joghurt 酸奶
+zipper cremallera fermeture cerniera reißverschluss 拉链
+zoo zoológico zoo zoo zoo 动物园
+"""
+pool = json.load(open(game + "dailyPool.json"))
+rows = [r.split() for r in ROWS.strip().splitlines()]
+assert all(len(r) == len(LANGS) for r in rows), [r for r in rows if len(r) != len(LANGS)]
+out = {}
+for i, lang in enumerate(LANGS):
     answers = {w[lang].lower() for w in pool}
-    ok = [w for w in raw if (len(w) == 2 and not set(w) & set(ZH) if lang == "zh" else 4 <= len(w) <= 12 and not bad.match(w)) and w.lower() not in answers]
-    out[lang] = random.Random(3).sample(ok[: 3 * N], N)
-json.dump(out, open(here + "/../src/game/diveWords.json", "w"), ensure_ascii=False, separators=(",", ":"))
+    out[lang] = [w for w in dict.fromkeys(r[i] for r in rows) if w not in answers and "-" not in w]
+json.dump(out, open(game + "diveWords.json", "w"), ensure_ascii=False, separators=(",", ":"))
 print({k: len(v) for k, v in out.items()})

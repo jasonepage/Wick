@@ -19,7 +19,7 @@ import { ensureWick, type Wick, type WickOptions } from "./game/wick.ts";
 import { newWickPersonalityState, reactionForGuess, reactionForQuestion, solvedLine, type WickReaction } from "./game/wickpersonality.ts";
 import { todaysDaily, randomPracticeAt, practiceAt, wordText, pastPuzzles, POOL_SIZE } from "./game/daily.ts";
 import type { DailyWord, PastPuzzle } from "./game/daily.ts";
-import { fetchWarmth, httpBaseFrom, askKeeper, fetchReveal, fetchLiveCounts } from "./net/api.ts";
+import { fetchWarmth, httpBaseFrom, askKeeper, addsToVerdict, fetchReveal, fetchLiveCounts } from "./net/api.ts";
 import type { WarmthResult } from "./net/api.ts";
 import { computeStats } from "./game/stats.ts";
 import { revealSVG, shareRevealCard, cardPng, type CardMeta } from "./game/revealcard.ts";
@@ -990,7 +990,7 @@ function showKeeper(verdict: string, reply: string, question = ""): void {
   const kind = verdict.toLowerCase().replace(/[^a-z]/g, "");
   const children: (Node | string)[] = [];
   if (verdict) children.push(el("span", { class: `kbadge ${kind}` }, [verdictLabel(verdict)]));
-  if (reply) children.push(el("span", { class: "kreply" }, [reply]));
+  if (reply === THINKING || addsToVerdict(reply, verdict, verdictLabel(verdict))) children.push(el("span", { class: "kreply" }, [reply]));
   // A rejected / invalid input ("Won't say") gets the grey Wick (Calm face);
   // while the answer is on its way he wears Focus, studying the question.
   const neutral = kind === "wontsay";
@@ -2057,7 +2057,7 @@ function questionRowEl(r: SoloReply): HTMLElement {
       r.verdict ? el("span", { class: `kbadge ${kind}` }, [verdictLabel(r.verdict)]) : el("span", { class: "qmark" }, ["🔥"]),
       el("span", { class: "qtext" }, [r.question]),
     ]),
-    ...(r.reply ? [el("div", { class: "qreply" }, [r.reply])] : []),
+    ...(r.reply === THINKING || addsToVerdict(r.reply, r.verdict, verdictLabel(r.verdict)) ? [el("div", { class: "qreply" }, [r.reply])] : []),
   ]);
 }
 
