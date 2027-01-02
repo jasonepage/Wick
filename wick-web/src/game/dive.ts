@@ -1,5 +1,5 @@
 //
-//  dive.ts: a solo round as a dive toward the secret (behind ?dive).
+//  dive.ts: a solo round as a dive toward the secret.
 //
 //  The look of the 046-wick-dive video, drawn live. Wick sits on the secret and
 //  the camera hangs as far from him as the latest guess's real rank: a warmer
