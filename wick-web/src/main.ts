@@ -39,7 +39,7 @@ import { initPwa, promptInstall } from "./pwa.ts";
 import { decodeRun } from "./game/ghost.ts";
 import type { GhostRun } from "./game/ghost.ts";
 import { mountBackdrop, setBackdropHeat } from "./game/backdrop.ts";
-import { showDive } from "./game/dive.ts";
+import { showDive, diveWordAt, hoverDiveWord, CLOSE_RANK } from "./game/dive.ts";
 import { GUESS_IDEAS } from "./game/guessideas.ts";
 import { dailyStarters, starterText, STARTER_CATEGORIES, type StarterItem } from "./game/starters.ts";
 import {
@@ -77,6 +77,15 @@ const serverBase = new URLSearchParams(location.search).get("server")?.trim() ||
 const httpBase = httpBaseFrom(serverBase);
 /** Waiting on review: ?dive plays solo rounds as a dive toward the secret (game/dive.ts). */
 const DIVE = new URLSearchParams(location.search).has("dive");
+if (DIVE) {
+  document.addEventListener("click", (e) => { const w = wordTap(e); if (w) tapGuess(w); });
+  document.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    const w = wordTap(e);
+    hoverDiveWord(w);
+    document.body.classList.toggle("on-word", !!w);
+  });
+}
 
 interface Guess {
   word: string;
@@ -1233,6 +1242,44 @@ function askSolo(text: string): void {
   });
 }
 
+/** The day's suggested questions that have not been asked yet. */
+function questionPool(): StarterItem[] {
+  const asked = new Set(sp.replies.map((r) => normalize(r.question)));
+  return dailyStarters(starterSeed(), SUGGEST_POOL).filter((q) => !asked.has(normalize(q.full)));
+}
+
+/** Guess a word by tapping it, as if it had been typed. */
+function tapGuess(w: string): void {
+  const field = document.querySelector<HTMLInputElement>("#app #grow .field");
+  if (!field) return;
+  field.value = w;
+  document.querySelector<HTMLButtonElement>("#app #grow .send")?.click();
+}
+
+/** The dive: tapping open space guesses the floating word there. Anything else
+ *  on the screen (Wick, buttons, the last guess) keeps its own tap. */
+function wordTap(e: MouseEvent): string | null {
+  const open = (e.target as Element).matches?.("html, body, #app, #app > main, #hero, #hero .hero-inner, #latest, #keeper");
+  return open ? diveWordAt(e.clientX, e.clientY) : null;
+}
+
+/** Two questions floating beside Wick, new ones after every guess or answer.
+ *  Gone once the closest words need the room (they are still under "Get ideas"). */
+function renderFloatingQuestions(over: boolean, rank: number | null, titleUp: boolean): void {
+  const box = document.querySelector<HTMLDivElement>("#dive-asks");
+  if (!box) return;
+  const pool = over || (rank !== null && rank <= CLOSE_RANK) ? [] : questionPool();
+  const at = sp.guesses.length * 2;
+  const shown = Array.from({ length: Math.min(2, pool.length) }, (_, i) => pool[(at + i) % pool.length]!);
+  box.classList.toggle("low", titleUp);
+  const key = shown.map((q) => q.full).join("|");
+  if (box.dataset.key === key) return; // keep them floating through a redraw
+  box.dataset.key = key;
+  box.replaceChildren(...shown.map((q) => el("button", {
+    class: "dive-ask", onclick: () => { void playSound("tap"); askSolo(q.full); },
+  }, [starterText(q, getLang())])));
+}
+
 /** Tappable suggested questions, behind a disclosure. Questions already asked
  *  retire from the pool; the whole block disappears once the round is over. */
 function renderSuggest(over: boolean): void {
@@ -1240,9 +1287,7 @@ function renderSuggest(over: boolean): void {
   if (!box) return;
   if (over) { box.replaceChildren(); suggestOpen = false; return; }
 
-  const asked = new Set(sp.replies.map((r) => normalize(r.question)));
-  const pool: StarterItem[] = dailyStarters(starterSeed(), SUGGEST_POOL)
-    .filter((q) => !asked.has(normalize(q.full)));
+  const pool = questionPool();
   const tried = new Set(sp.guesses.map((g) => normalize(g.word)));
   const words = DIVE ? GUESS_IDEAS[sp.lang].filter((w) => !tried.has(normalize(w))) : [];
   if (pool.length === 0 && words.length === 0) { box.replaceChildren(); return; }
@@ -1274,18 +1319,12 @@ function renderSuggest(over: boolean): void {
   }
 
   // Words to try, a fresh four each time the panel opens. A tap guesses one.
-  const tryWord = (w: string): void => {
-    const field = document.querySelector<HTMLInputElement>("#app #grow .field");
-    if (!field) return;
-    field.value = w;
-    document.querySelector<HTMLButtonElement>("#app #grow .send")?.click();
-  };
   const ideas = Array.from({ length: Math.min(SUGGEST_VISIBLE, words.length) }, (_, i) => words[(suggestOffset + i) % words.length]!);
 
   box.replaceChildren(
     toggle,
     ...(ideas.length ? [el("div", { class: "suggest-list" }, ideas.map((w) =>
-      el("button", { class: "suggest-chip word-idea", onclick: () => tryWord(w) }, [w])))] : []),
+      el("button", { class: "suggest-chip word-idea", onclick: () => tapGuess(w) }, [w])))] : []),
     el("div", { class: "suggest-list" }, shown.map((q) =>
       // Shown localised, SENT in English — see game/starters.ts.
       el("button", {
@@ -1674,13 +1713,14 @@ function screenSolo(): void {
       ]),
       ...(DIVE ? [el("h1", { id: "dive-title", class: "dive-title" }, t("diveTitle").split("*").map((s, i) => i % 2 ? el("em", {}, [s]) : s))] : []),
       el("div", { id: "hero", class: "hero" }),
+      ...(DIVE ? [el("div", { id: "dive-asks", class: "dive-asks" })] : []),
       el("div", { id: "latest", class: "latest" }),
       el("div", { id: "keeper", class: "keeper" }),
       el("div", { class: "guess-row", id: "grow" }, [
         input,
         el("button", { class: "send", onclick: submit, title: "Guess or ask" }, ["↑"]),
       ]),
-      el("p", { class: "hint" }, [t("guessOrAskHint")]),
+      el("p", { class: "hint" }, [t(DIVE ? "diveTapHint" : "guessOrAskHint")]),
       el("div", { id: "suggest", class: "suggest" }),
       el("div", { id: "giveup-slot", class: "giveup-slot" }),
       el("div", { id: "personality-lab" }),
@@ -1736,6 +1776,8 @@ function renderSolo(): void {
         word: g.word, rank: g.correct ? 1 : g.rank ?? rankFromScore(g.warmth! * 100), color: scoreColor(g.warmth! * 100),
       })),
     });
+    const scored = sp.guesses.find((g) => g.warmth !== null);
+    renderFloatingQuestions(over, scored ? scored.rank ?? rankFromScore(scored.warmth! * 100) : null, !diveTitle.hidden);
   }
   const heroWick = renderHero("#hero", "solo", latest, sp.revealed, false, soloThinking(), sp.reaction?.face ?? null, {
     neutral: !!sp.reaction?.neutral,
