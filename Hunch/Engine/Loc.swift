@@ -488,6 +488,7 @@ struct Loc {
     var raceShareUnsolved: String { s("raceShareUnsolved") }
     // Race hub (3.3) — Dare retired; ghost race leads, live race second.
     var homeRaceSub: String { s("homeRaceSub") }
+    var raceLocked: String { s("raceLocked") }
     var raceFriendBlurb: String { s("raceFriendBlurb") }
     var racePlayTodayFirst: String { s("racePlayTodayFirst") }
     var raceSendYourRun: String { s("raceSendYourRun") }
@@ -726,6 +727,7 @@ struct Loc {
         "raceShareSolved": "I solved it in %@ \u{2014} beat that.",
         "raceShareUnsolved": "Can you solve this one?",
         "homeRaceSub": "First to solve wins",
+        "raceLocked": "Finish today's puzzle to unlock",
         "raceFriendBlurb": "Finish today's word, then send the link. Your friend races your ghost, move by move. No app needed.",
         "racePlayTodayFirst": "Play today's word",
         "raceSendYourRun": "Send your race",
@@ -1224,6 +1226,7 @@ struct Loc {
         "raceShareSolved": "Lo resolv\u{00ED} en %@: sup\u{00E9}ralo.",
         "raceShareUnsolved": "\u{00BF}Puedes resolver este?",
         "homeRaceSub": "Gana quien resuelve primero",
+        "raceLocked": "Termina el puzle de hoy para desbloquearla",
         "raceFriendBlurb": "Termina la palabra de hoy y envía el enlace. Tu amigo corre contra tu fantasma, jugada a jugada. No necesita la app.",
         "racePlayTodayFirst": "Juega la palabra de hoy",
         "raceSendYourRun": "Envía tu carrera",
@@ -1719,6 +1722,7 @@ struct Loc {
         "raceShareSolved": "R\u{00E9}solu en %@ \u{2014} faites mieux.",
         "raceShareUnsolved": "Saurez-vous r\u{00E9}soudre celui-ci ?",
         "homeRaceSub": "Le premier à trouver gagne",
+        "raceLocked": "Termine le puzzle du jour pour la débloquer",
         "raceFriendBlurb": "Termine le mot du jour, puis envoie le lien. Ton ami affronte ton fantôme, coup par coup. Pas besoin de l'app.",
         "racePlayTodayFirst": "Joue le mot du jour",
         "raceSendYourRun": "Envoie ta course",
@@ -2214,6 +2218,7 @@ struct Loc {
         "raceShareSolved": "L\u{2019}ho risolto in %@ \u{2014} battimi.",
         "raceShareUnsolved": "Riesci a risolvere questo?",
         "homeRaceSub": "Vince chi risolve per primo",
+        "raceLocked": "Finisci il puzzle di oggi per sbloccarla",
         "raceFriendBlurb": "Finisci la parola di oggi, poi invia il link. Il tuo amico sfida il tuo fantasma, mossa dopo mossa. Non serve l'app.",
         "racePlayTodayFirst": "Gioca la parola di oggi",
         "raceSendYourRun": "Invia la tua gara",
@@ -2708,6 +2713,7 @@ struct Loc {
         "raceShareSolved": "Ich habe es in %@ gel\u{00F6}st \u{2014} schlag das.",
         "raceShareUnsolved": "Schaffst du das hier?",
         "homeRaceSub": "Wer zuerst löst, gewinnt",
+        "raceLocked": "Löse oder beende das heutige Rätsel, um es freizuschalten",
         "raceFriendBlurb": "Löse das heutige Wort und schick den Link. Dein Freund tritt gegen deinen Geist an, Zug um Zug. Keine App nötig.",
         "racePlayTodayFirst": "Spiel das heutige Wort",
         "raceSendYourRun": "Sende dein Rennen",

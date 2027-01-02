@@ -368,6 +368,8 @@ final class GameViewModel {
         freeHintsUsedToday = d.integer(forKey: "hunch.freeHintsUsed")
 
         startDaily()
+        // Same as the web: open on the daily until it is over, then on Home.
+        onHomeScreen = dailyIsOver
         // Kick an ODR download if the stored language needs one (silent at launch —
         // the retry loop + scoring banner cover it; no modal over a cold start).
         assetLoader.ensure(language, presentModal: false)
@@ -535,12 +537,34 @@ final class GameViewModel {
 
     // MARK: - Top-level navigation (Home hub ⇄ game)
 
-    /// Whether the Home menu is showing. Launch on Home; entering any mode flips
-    /// it off, the in-game "Home" button flips it back on. The round state lives
+    /// Whether the Home menu is showing. Entering any mode flips it off, the in-game "Home" button flips it back on. The round state lives
     /// on the view model, so leaving to Home and returning never loses progress.
     var onHomeScreen = true
 
     func goHome() { onHomeScreen = true }
+
+    /// Today's puzzle is solved or given up, in any play language: racing is
+    /// open. A friend's invite works without it, because someone is waiting.
+    var dailyIsOver: Bool {
+        if mode == .daily, puzzleNumber == WordBank.dailyNumber(), solved || revealed { return true }
+        return Self.savedDailyIsOver(day: WordBank.dayIndex())
+    }
+
+    static func savedDailyIsOver(day: Int, in defaults: UserDefaults = .standard) -> Bool {
+        GameLanguage.all.contains { lang in
+            guard let data = defaults.data(forKey: "hunch.dailyState.\(lang.rawValue)"),
+                  let s = try? JSONDecoder().decode(DailyState.self, from: data) else { return false }
+            return s.day == day && (s.solved || s.revealed)
+        }
+    }
+
+    /// True when racing is open. Otherwise opens today's puzzle and says why.
+    func raceUnlocked() -> Bool {
+        if dailyIsOver { return true }
+        playDaily()
+        transientMessage = loc.raceLocked
+        return false
+    }
 
     /// Play today's daily from Home (startDaily also runs at launch to prep the
     /// board, so the screen flip lives here rather than inside startDaily).
@@ -696,8 +720,8 @@ final class GameViewModel {
         if track { Events.track(.tutorialStart) }
     }
 
-    /// The Skip button (any step). Marks the tutorial done and lands on Home
-    /// with today's board restored.
+    /// The Skip button (any step). Marks the tutorial done and lands on
+    /// today's puzzle, or on Home if that is already over.
     func skipTutorial() {
         guard mode == .tutorial else { return }
         if tutorialStep != .done {
@@ -706,7 +730,7 @@ final class GameViewModel {
         }
         markTutorialDone()
         startDaily()
-        onHomeScreen = true
+        onHomeScreen = dailyIsOver
     }
 
     /// "Play today's puzzle" on the finished tutorial.
@@ -1560,7 +1584,7 @@ final class GameViewModel {
         // before their progress arrives. If they haven't started it, let them go.
         if mode == .tutorial, tutorialStep == .firstGuess, guesses.isEmpty, questions.isEmpty, solves > 0 {
             startDaily()
-            onHomeScreen = true
+            onHomeScreen = dailyIsOver
         }
     }
 

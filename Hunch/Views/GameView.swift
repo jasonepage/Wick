@@ -27,6 +27,7 @@ struct GameView: View {
     @State private var replayRequest: ReplayRequest?
     /// 3.6: today's race board.
     @State private var showBoard = false
+    @State private var showDuel = false
     /// 3.6 tutorial: Wick typing the step 3 question into the field. Kept so
     /// sending or skipping mid-typing stops it.
     @State private var typingTask: Task<Void, Never>?
@@ -169,6 +170,7 @@ struct GameView: View {
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
             .sheet(isPresented: $showBoard) { DailyBoardView() }
+            .sheet(isPresented: $showDuel) { DuelView() }
             .sheet(item: $replayRequest) { request in
                 ReplayExportView(request: request, loc: game.loc)
             }
@@ -901,6 +903,19 @@ struct GameView: View {
     @ViewBuilder
     private var endActions: some View {
         boardButton
+        // The daily is the warm-up: finishing it opens racing.
+        if game.mode == .daily {
+            Button {
+                Feedback.play(.selection)
+                if game.raceUnlocked() { showDuel = true }
+            } label: {
+                Label(game.loc.duelRace, systemImage: "flag.checkered")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity).padding(.vertical, 11)
+            }
+            .buttonStyle(.bordered)
+            .tint(HunchTheme.Palette.flame)
+        }
         // A duel sends its own result code.
         if game.currentDuel != nil { duelResultShareButton }
         shareRow
