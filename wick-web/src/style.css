@@ -1273,16 +1273,6 @@ button.path-tile:focus-visible { outline: 3px solid var(--gold); outline-offset:
   to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(160deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .talk.pop, .chip.pop, .hero.hit-pop { animation: none; } }
 
-/* Leave a Word */
-.leave-wick { display: flex; justify-content: center; }
-.leave-form, .leave-list { display: flex; flex-direction: column; gap: 10px; width: 100%; }
-.leave-hook { text-align: center; font-size: 1.15rem; font-weight: 700; margin: 0; overflow-wrap: anywhere; }
-.leave-link { text-align: center; font-size: 0.85rem; margin: 0; user-select: all; overflow-wrap: anywhere; }
-.leave-play { border-top: 1px solid rgba(128, 128, 128, 0.25); padding-top: 12px; }
-.leave-play-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
-.leave-path { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.leave-step { border: 2px solid; border-radius: 999px; padding: 2px 10px; font-size: 0.85rem; overflow-wrap: anywhere; }
-
 /* The dive (?dive, waiting on review): a solo round looks like the 046-wick-dive video. game/dive.ts draws
    the space behind it and moves Wick; these are the pieces in front. */
 @font-face { font-family: "Nunito"; font-weight: 200 1000; font-display: swap; src: url("./fonts/nunito-latin.woff2") format("woff2"); }

@@ -16,14 +16,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   button is now today's puzzle, and every finished daily links to the iPhone
   app. The home tagline leads with finding the word instead of racing, and the
   page no longer scrolls sideways on phones.
-- **Leave a Word (web).** Pick a secret word, add a name and a one-line tease
-  if you like, and share one link with a friend or a whole group chat. They
-  hunt for it whenever they want; nobody has to be online together. The server
-  keeps the word until a player finishes, then shows everyone's path to it.
-  Any number of people can finish one link; the latest 50 results are shown.
-  The end screen offers to leave one back. Not on the home screen: it opens
-  from a link only. Words are deleted after 30 days. `/metrics` has
-  `leftWords`: left, opened, finished, and how many were answered.
 - **Wick's race clues.** Live races (Quick Match and friend invites, web and
   iOS) no longer leave two stuck players staring at the clock. From 1:30,
   every 20 seconds both players get the same kind of clue at the same moment,
@@ -93,6 +85,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Wick talks back.** Short hand-written lines for each signal, in every
   language, acted out with his faces and clips. Teasing on cold moves, rattled on
   big jumps. A line never repeats in a round. No AI text.
+
+### Removed
+
+- **Leave a Word (web).** Old `/w/` links open the game instead. The server
+  deletes the saved words, names and results the next time it starts.
 
 ### Changed
 
