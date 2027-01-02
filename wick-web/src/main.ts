@@ -273,6 +273,14 @@ function dailyStatus(n: number): "solved" | "revealed" | "playing" | "none" {
   if (saved.revealed) return "revealed";
   return saved.guesses.length > 0 || saved.replies.length > 0 ? "playing" : "none";
 }
+/** Today's puzzle is solved or given up, in any play language: racing is open.
+ *  A friend's invite link works without it, because someone is waiting. */
+function dailyOver(): boolean {
+  const n = todaysDaily().puzzleNumber;
+  // The round in hand counts too, for a browser that cannot save.
+  if (sp.mode === "daily" && sp.puzzleNumber === n && (sp.solved || sp.revealed)) return true;
+  return LANGS.some((lang) => { const r = loadRound(dailyKey(n, lang)); return !!r && (r.solved || r.revealed); });
+}
 function loadDaily(n: number): ReturnType<typeof loadRound> { return loadRound(dailyKey(n)); }
 function loadRound(key: string): {
   guesses: Guess[]; replies: SoloReply[]; solved: boolean; revealed: boolean;
@@ -732,13 +740,14 @@ function screenHome(): void {
   );
 }
 
-type HomeIcon = "play" | "flag" | "dice" | "clock" | "bars" | "trophy" | "speaker" | "speakerOff";
+type HomeIcon = "lock" | "play" | "flag" | "dice" | "clock" | "bars" | "trophy" | "speaker" | "speakerOff";
 
 /** Small one color icons drawn inline, so they look the same on every
  *  computer and phone (emoji do not). They take the text color. */
 function homeIcon(name: HomeIcon): SVGSVGElement {
   const paths: Record<HomeIcon, string> = {
     play: '<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/>',
+    lock: '<rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     flag: '<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/>',
     dice: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/>',
     clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
@@ -1985,6 +1994,7 @@ function renderSolo(): void {
           });
         }
         actions.unshift(nextStep());
+        if (dailyOver()) actions.splice(1, 0, el("button", { class: "btn secondary", onclick: quickRace }, ["🏁 " + t("duelRace")]));
         actions.push(el("button", { class: `btn ${hasMap ? "secondary" : "primary"}`, onclick: () => { void shareDaily(); } }, ["📋 " + t("shareResult")]));
         actions.push(el("button", { class: "btn secondary", onclick: screenStats }, ["📊 " + t("statsTitle")]));
         actions.push(el("button", { class: "btn secondary", onclick: goHome }, [t("backHome")]));
@@ -2022,6 +2032,7 @@ function renderSolo(): void {
           });
         }
         actions.unshift(nextStep());
+        if (dailyOver()) actions.splice(1, 0, el("button", { class: "btn secondary", onclick: quickRace }, ["🏁 " + t("duelRace")]));
         actions.push(el("button", { class: `btn ${hasMap ? "secondary" : "primary"}`, onclick: () => { void shareDaily(); } }, ["📋 " + t("shareResult")]));
         actions.push(el("button", { class: "btn secondary", onclick: screenStats }, ["📊 " + t("statsTitle")]));
         actions.push(el("button", { class: "btn secondary", onclick: goHome }, [t("backHome")]));
@@ -2919,6 +2930,13 @@ function armHotkeys(): void {
 /** The Race tile on Home: a pulsing red LIVE dot, the real queue count, and
  *  one click into Quick Match. */
 function raceTile(): HTMLElement {
+  if (!dailyOver()) {
+    return el("button", { class: "tile duel live-tile locked", onclick: quickRace }, [
+      el("div", { class: "tile-icon" }, [homeIcon("lock")]),
+      el("div", { class: "tile-title" }, [t("duelRace")]),
+      el("div", { class: "tile-sub" }, [t("raceLocked")]),
+    ]);
+  }
   const sub = el("div", { class: "tile-sub" }, [t("homeRaceSub")]);
   const tileEl = el("button", { class: "tile duel live-tile", onclick: quickRace, title: "R" }, [
     el("span", { class: "live-badge" }, [el("i", { class: "live-dot" }), t("liveBadge")]),
@@ -2975,9 +2993,10 @@ function screenFriend(): void {
   );
 }
 
-/** One click from Home to a live race: straight into Quick Match. */
+/** One click to a live race: straight into Quick Match, once the daily is over. */
 function quickRace(): void {
   void playSound("tap");
+  if (!dailyOver()) { startDaily(); toast(t("raceLocked")); return; } // warm up first
   startLive("casual");
 }
 
@@ -3942,10 +3961,9 @@ function boot(): void {
     startLive("casual", code, false);
     return;
   }
-  // A first visit lands on Home, whose landing header says what Wick is and
-  // who made it, with the tutorial one tap away (streamer feedback: a cold
-  // visitor dropped straight into a game read as sketchy).
-  screenHome();
+  // The daily comes first. Home (and the tutorial) is one tap back, and it is
+  // the landing page again once today's puzzle is over.
+  if (dailyOver()) screenHome(); else startDaily();
 }
 initPwa();
 boot();

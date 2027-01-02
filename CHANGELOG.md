@@ -12,7 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Links to one puzzle (web).** `guesswick.com/1483` opens puzzle #1483
   directly, for a video or a bio link. Today's number works too; a puzzle that
-  is not out yet opens the home page. When a past puzzle is over, the first
+  is not out yet opens the site as usual. When a past puzzle is over, the first
   button is now today's puzzle, and every finished daily links to the iPhone
   app. The home tagline leads with finding the word instead of racing, and the
   page no longer scrolls sideways on phones.
@@ -96,6 +96,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **The daily comes first (web).** `guesswick.com` opens today's puzzle until it
+  is solved or given up; Home is one tap back. Live races unlock once it is
+  over. A friend's invite link still opens the race directly.
 - **Wick looks like fire, not an egg.** His mascot silhouette now has an
   asymmetric licking crown, a soft side wisp, a second high tongue and a
   sharper inner flame, with a wider heat glow. The two crown licks waver in

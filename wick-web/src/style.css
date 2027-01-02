@@ -386,6 +386,7 @@ a.btn { display: block; box-sizing: border-box; text-align: center; text-decorat
 .menu-grid .tile.live-tile { grid-column: 1 / -1; min-height: 112px; }
 .menu-grid .tile.live-tile .tile-title { font-size: 1.4rem; }
 .tile-sub { opacity: 0.72; font-size: 0.85rem; }
+.tile.locked .tile-icon, .tile.locked .tile-title { opacity: 0.6; }
 .tile:hover { transform: translateY(-4px); }
 .tile:hover .tile-icon { transform: scale(1.12) rotate(-5deg); }
 .tile:active { transform: translateY(-1px) scale(0.99); }
