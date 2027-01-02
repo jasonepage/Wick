@@ -27,8 +27,11 @@ export const CLOSE_RANK = 25;
 const VOCAB = 10_000;
 /** Scenery words start here; closer than this it is "???". */
 const FAR_RANK = 400;
-const HIDDEN = 70;
-const SCENERY = 1300;
+const HIDDEN = 24;
+const SCENERY = 520;
+/** Words drifting past for ideas, before the first guess and once the camera is
+ *  closer than every scenery word. They loop through this stretch ahead of it. */
+const DRIFT = 44, DRIFT_NEAR = 22, DRIFT_LONG = 70;
 /** How far in front of a word the camera stops. */
 const OFF = 9;
 const HOME = 285;
@@ -50,6 +53,12 @@ export function wordUnder(spots: readonly Spot[], x: number, y: number, slack = 
     if (d <= near) { near = d; best = s.word; }
   }
   return best;
+}
+
+/** A rectangle by its middle. */
+export type Box = Omit<Spot, "word">;
+export function overlaps(a: Box, b: Box, gap: number): boolean {
+  return Math.abs(a.x - b.x) < (a.w + b.w) / 2 + gap && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + gap * 0.5;
 }
 
 /** Distance from the secret: each step is a ratio of ranks, so #40 to #20 is as
@@ -98,19 +107,22 @@ const slots = new Map<number, { x: number; y: number; size: number; a: number }>
 
 /** The scenery words big enough to read and tap, and the camera they were drawn with. */
 let spots: Spot[] = [];
-let view = { cx: 0, cy: 0, roll: 0, zoom: 1, top: 0, bottom: 0 };
+let view = { cx: 0, cy: 0, roll: 0, zoom: 1, bottom: 0 };
 let hovered: string | null = null;
+/** Parts of the page the words keep clear of: the top bar, the floating questions, and everything to read below him. */
+let keepOut: Box[] = [];
 
 /** The floating word at this point of the window, if it can be guessed. */
 export function diveWordAt(x: number, y: number): string | null {
-  if (round.over || !document.body.classList.contains("diving") || y < view.top || y > view.bottom) return null;
+  if (round.over || !document.body.classList.contains("diving") || y > view.bottom) return null;
   const dx = (x - view.cx) / view.zoom, dy = (y - view.cy) / view.zoom, c = Math.cos(view.roll), s = Math.sin(view.roll);
   return wordUnder(spots, dx * c + dy * s, dy * c - dx * s);
 }
 /** Light up the word under the mouse. */
 export function hoverDiveWord(word: string | null): void { if (word !== hovered) { hovered = word; kick(); } }
 
-interface Sprite { word: string; d: number; x: number; y: number; sx: number; sy: number; w: number }
+/** `show` eases between 0 and 1 as the word gets room on screen or loses it. */
+interface Sprite { word: string; d: number; x: number; y: number; sx: number; sy: number; w: number; drift: boolean; show: number }
 const ROW = 62;
 let sprites: Sprite[] = [];
 let atlas: HTMLCanvasElement | null = null;
@@ -131,22 +143,23 @@ async function bake(lang: string): Promise<void> {
   sheet.width = 2048;
   const next: Sprite[] = [];
   let sx = 0, sy = 0;
-  for (let i = 0; i < SCENERY + HIDDEN; i++) {
-    const far = i >= HIDDEN;
+  for (let i = 0; i < SCENERY + HIDDEN + DRIFT; i++) {
+    const far = i >= HIDDEN, drift = i >= HIDDEN + SCENERY;
     // Thick near the front edge, like the video, then all the way out.
     const k = (i - HIDDEN + 0.5) / SCENERY;
     const rank = !far ? mix(CLOSE_RANK + 1, FAR_RANK, (i + 0.5) / HIDDEN) : k < 0.4 ? mix(FAR_RANK, 1500, k / 0.4) : mix(1500, VOCAB, (k - 0.4) / 0.6);
-    const word = far ? list[i % list.length]! : hidden(i);
+    const word = far ? list[(i * 7) % list.length]! : hidden(i);
     g.font = font;
     const w = Math.ceil(g.measureText(word).width) + 10;
     if (sx + w > 2048) { sx = 0; sy += ROW; }
-    const a = i * GOLDEN, q = 5.5 + 42 * rand(i + 5) ** 0.8;
-    next.push({ word, d: depthOf(rank) + 6 * (rand(i) - 0.5), x: Math.cos(a) * q, y: Math.sin(a) * q * 1.25, sx, sy, w });
+    const a = i * GOLDEN, q = drift ? 7 + 15 * rand(i + 5) : 5.5 + 42 * rand(i + 5) ** 0.8;
+    next.push({ word, d: drift ? ((i * 0.7549) % 1) * DRIFT_LONG : depthOf(rank) + 6 * (rand(i) - 0.5), x: Math.cos(a) * q, y: Math.sin(a) * q * 1.25, sx, sy, w, drift, show: 0 });
     sx += w;
   }
   sheet.height = sy + ROW; // this clears the sheet, so everything is drawn after
   g.font = font; g.textBaseline = "middle";
-  for (const s of next) { g.fillStyle = css(lerp(heat(Math.exp(s.d / 26)), WHITE, 0.32)); g.fillText(s.word, s.sx + 5, s.sy + ROW / 2); }
+  for (const s of next) { // Pale and heatless when it only drifts by; quiet when it is only "???".
+    g.fillStyle = s.drift ? "#cfc8ea" : css(lerp(heat(Math.exp(s.d / 26)), WHITE, 0.32), s.word[0] === "?" ? 0.5 : 1); g.fillText(s.word, s.sx + 5, s.sy + ROW / 2); }
   sprites = next.sort((a, b) => b.d - a.d);
   atlas = sheet;
   kick();
@@ -244,20 +257,41 @@ function frame(now: number): void {
 
   const F = H * 0.73, wide = Math.max(1, (W / H) * 1.35);
   const typed = new Set(round.words.map((w) => w.word));
+  keepOut = [...document.querySelectorAll(".music-pill, #app :is(.solo-head > *, .dive-title, .dive-ask, #latest > *, #keeper > *, #grow, .hint, #suggest, .giveup-slot, .log-head, #my-guesses)")].map((e) => {
+    const b = e.getBoundingClientRect();
+    return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width + 12, h: b.height + 12 };
+  }).filter((b) => b.w > 12);
   g.save();
   g.translate(cx, cy); g.rotate(roll); g.scale(1 + pop, 1 + pop);
   spots = [];
-  // Not under the big title, and not in the dark under the controls.
-  view = { cx, cy, roll, zoom: 1 + pop, top: title > 0.5 ? box.top + box.height * 0.45 : 0, bottom: box.bottom - 20 };
+  // Not in the dark under the controls.
+  view = { cx, cy, roll, zoom: 1 + pop, bottom: box.bottom - 20 };
   if (atlas) {
-    for (const o of sprites) {
-      const dz = D - o.d;
-      if (dz < 1.2 || typed.has(o.word) || (round.over && o.word[0] === "?")) continue;
+    // The nearest words pick their place first, and nothing may touch them.
+    const taken: Box[] = keepOut.map((k) => ({ ...k, x: k.x - cx, y: k.y - cy }));
+    taken.push({ x: 0, y: 0, w: wh * 0.8, h: wh });
+    for (const c of slots.values()) taken.push({ x: c.x, y: c.y, w: 90, h: c.size });
+    const used = new Set(typed), drifting = last ? clamp((depthOf(FAR_RANK) + 24 - D) / 20) : 1;
+    const drawn: { o: Sprite; x: number; y: number; w: number; h: number; a: number }[] = [];
+    for (let i = sprites.length - 1; i >= 0; i--) {
+      const o = sprites[i]!;
+      // A drifting word comes at the camera from wherever it is, and comes round again.
+      const dz = o.drift ? DRIFT_NEAR + (((o.d - t * 2.5) % DRIFT_LONG) + DRIFT_LONG) % DRIFT_LONG : D - o.d;
       const s = F / dz, h = 1.15 * s, w = (h * o.w) / ROW, x = (o.x * wide - ox) * s, y = (o.y - oy) * s;
-      if (Math.abs(x) - w / 2 > W * 0.6 || y + h < -cy - 40 || y - h > H - cy + 40) continue;
-      g.globalAlpha = clamp((dz - 1.2) / 3) * clamp(1.25 - dz / 260, 0.25, 1);
-      if (h > 13 && g.globalAlpha > 0.5 && o.word[0] !== "?") spots.push({ word: o.word, x, y, w, h: h * 0.7 });
+      const inView = dz >= 1.2 && !(o.drift && !drifting) && !(round.over && o.word[0] === "?")
+        && Math.abs(x) - w / 2 < W * 0.6 && y + h > -cy - 40 && y - h < H - cy + 40;
+      if (!inView) { o.show = 0; continue; }
+      const box = { x, y, w, h: h * 0.8 }, mark = o.word[0] === "?";
+      const fits = (mark || !used.has(o.word)) && !taken.some((b) => overlaps(box, b, o.show > 0.5 ? 2 : 9));
+      if (fits) { taken.push(box); if (!mark) used.add(o.word); }
+      o.show = still ? Number(fits) : clamp(o.show + (fits ? 0.12 : -0.2));
+      const a = o.show * (o.drift ? drifting * clamp((dz - DRIFT_NEAR) / 8) * clamp((DRIFT_NEAR + DRIFT_LONG - dz) / 15) * 0.85 : clamp((dz - 1.2) / 3) * clamp(1.25 - dz / 260, 0.25, 1));
+      if (a > 0.01) drawn.push({ o, x, y, w, h, a });
+    }
+    for (const { o, x, y, w, h, a } of drawn.reverse()) {
+      if (h > 11 && a > 0.3 && o.word[0] !== "?") spots.push({ word: o.word, x, y, w, h: h * 0.7 });
       if (o.word === hovered) { g.globalAlpha = 1; g.fillStyle = css(WHITE, 0.22); g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, h, h / 2); g.fill(); }
+      g.globalAlpha = a;
       g.drawImage(atlas, o.sx, o.sy, o.w, ROW, x - w / 2, y - h / 2, w, h);
     }
   }
@@ -275,9 +309,9 @@ function frame(now: number): void {
     g.globalAlpha = title; g.fillStyle = veil; g.fillRect(0, top - 50, W, box.height * 0.5 + 50);
   }
   // Dim the field under the controls, so the small text stays readable.
-  const low = box.bottom, shade = g.createLinearGradient(0, low - 50, 0, low + 30);
-  shade.addColorStop(0, css(INK, 0)); shade.addColorStop(1, css(INK, 0.88));
-  g.globalAlpha = 1; g.fillStyle = shade; g.fillRect(0, low - 50, W, H - low + 50);
+  const low = box.bottom, rise = box.height * 0.5, shade = g.createLinearGradient(0, low - rise, 0, low + 40);
+  for (let i = 0; i <= 8; i++) { const k = i / 8; shade.addColorStop(k, css(INK, 0.88 * k * k * (3 - 2 * k))); } // no hard edge
+  g.globalAlpha = 1; g.fillStyle = shade; g.fillRect(0, low - rise, W, H - low + rise);
 
   const close = round.over ? [] : closerSlots(round.words);
   drawClose(g, close, cx, cy, W, wh, t, still);

@@ -144,3 +144,9 @@ export async function fetchLiveCounts(httpBase: string): Promise<{ racing: numbe
     return null;
   }
 }
+
+/** False when Wick's reply only repeats the Yes, No or Sort of badge beside it. */
+export function addsToVerdict(reply: string, ...verdicts: string[]): boolean {
+  const bare = (s: string): string => s.toLowerCase().replace(/[^\p{L}]/gu, "");
+  return bare(reply) !== "" && !verdicts.some((v) => bare(v) === bare(reply));
+}

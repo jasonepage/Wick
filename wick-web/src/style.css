@@ -1337,7 +1337,7 @@ button.path-tile:focus-visible { outline: 3px solid var(--gold); outline-offset:
 .diving .keeper .kbadge.sortof { background: #a86400; }
 
 /* The typing bar. */
-.diving .guess-row .field { border-radius: 999px; padding: 14px 20px; background: rgba(10, 8, 20, 0.92); border: 2px solid rgba(255, 255, 255, 0.35);
+.diving .guess-row .field { border-radius: 999px; padding: 14px 16px; background: rgba(10, 8, 20, 0.92); border: 2px solid rgba(255, 255, 255, 0.35);
   color: #fff; font-size: 1.15rem; font-weight: 900; }
 .diving .guess-row .field::placeholder { font-weight: 700; font-size: 1rem; }
 
