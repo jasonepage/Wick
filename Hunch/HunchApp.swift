@@ -55,12 +55,13 @@ struct HunchApp: App {
                 // pasting a code in-app works without either.
                 .task {
                     // A tapped race alert opens the live race screen.
-                    RaceAlerts.shared.openRace = { game.pendingQuickRace = true }
+                    RaceAlerts.shared.openRace = { if game.raceUnlocked() { game.pendingQuickRace = true } }
                 }
                 .onOpenURL { url in
-                    // A race alert's link (wick://race, no code): straight to Quick Match.
+                    // A race alert's link (wick://race, no code): straight to Quick Match,
+                    // or to today's puzzle if that is not over yet.
                     if RaceAlerts.isRaceLink(url) {
-                        game.pendingQuickRace = true
+                        if game.raceUnlocked() { game.pendingQuickRace = true }
                         return
                     }
                     // Old ghost race link (the Ghost Race was removed in 3.7; the link now

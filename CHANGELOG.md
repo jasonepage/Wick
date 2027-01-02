@@ -93,9 +93,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- **The daily comes first (web).** `guesswick.com` opens today's puzzle until it
-  is solved or given up; Home is one tap back. Live races unlock once it is
-  over. A friend's invite link still opens the race directly.
+- **The daily comes first (web and iOS).** `guesswick.com` and the app open
+  today's puzzle until it is solved or given up; Home is one tap back. Live
+  races unlock once it is over. A friend's invite link still opens the race
+  directly. Brand-new iPhone players still get the tutorial first.
 - **Wick looks like fire, not an egg.** His mascot silhouette now has an
   asymmetric licking crown, a soft side wisp, a second high tongue and a
   sharper inner flame, with a wider heat glow. The two crown licks waver in

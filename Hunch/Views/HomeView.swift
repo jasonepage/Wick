@@ -64,6 +64,7 @@ struct HomeView: View {
     }
 
     var body: some View {
+        let raceOpen = game.dailyIsOver
         NavigationStack {
             ZStack {
                 homeBackground
@@ -75,8 +76,9 @@ struct HomeView: View {
                         // Dare is gone; Past puzzles steps down to a quieter
                         // row so Race gets the attention.
                         LazyVGrid(columns: cols, spacing: wide ? 18 : 12) {
-                            modeCard(title: game.loc.duelRace, subtitle: game.loc.homeRaceSub,
-                                     system: "flag.checkered", color: HunchTheme.Palette.flame) { showDuel = true }
+                            modeCard(title: game.loc.duelRace, subtitle: raceOpen ? game.loc.homeRaceSub : game.loc.raceLocked,
+                                     system: raceOpen ? "flag.checkered" : "lock.fill",
+                                     color: HunchTheme.Palette.flame) { if game.raceUnlocked() { showDuel = true } }
                             modeCard(title: game.loc.practice, subtitle: game.loc.homePlayAnytime,
                                      system: "dice.fill", color: HunchTheme.Palette.solved) { showPractice = true }
                         }
