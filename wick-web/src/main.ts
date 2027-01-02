@@ -40,6 +40,8 @@ import { initPwa, promptInstall } from "./pwa.ts";
 import { decodeRun } from "./game/ghost.ts";
 import type { GhostRun } from "./game/ghost.ts";
 import { mountBackdrop, setBackdropHeat } from "./game/backdrop.ts";
+import { showDive } from "./game/dive.ts";
+import { GUESS_IDEAS } from "./game/guessideas.ts";
 import { dailyStarters, starterText, STARTER_CATEGORIES, type StarterItem } from "./game/starters.ts";
 import {
   TUT_STEPS, TUTORIAL_DONE_KEY, afterAnswer, afterGuess, afterLucky, afterNotAWord, freshState,
@@ -74,6 +76,8 @@ function defaultServer(): string {
 }
 const serverBase = new URLSearchParams(location.search).get("server")?.trim() || defaultServer();
 const httpBase = httpBaseFrom(serverBase);
+/** Waiting on review: ?dive plays solo rounds as a dive toward the secret (game/dive.ts). */
+const DIVE = new URLSearchParams(location.search).has("dive");
 
 interface Guess {
   word: string;
@@ -361,6 +365,7 @@ function resolvedTheme(): "light" | "dark" {
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 function applyTheme(): void {
+  if (document.querySelector("#app #dive-title")) return; // the dive is always night
   document.body.className = `theme-${resolvedTheme()}`;
 }
 function cycleTheme(): void {
@@ -564,6 +569,7 @@ function clear(_hint?: "light" | "dark"): void {
     searchFallbackTimer = null;
   }
   stopTutorialTimers();
+  document.querySelector("#dive-title")?.removeAttribute("id"); // leaving the dive
   applyTheme();
   // Every screen starts cold; the round renderers set it again immediately, so
   // only screens that aren't a round actually stay washed out.
@@ -929,8 +935,10 @@ function playHit(hit: Hit): void {
   const box = (document.querySelector<HTMLElement>("#latest .word") ?? chip).getBoundingClientRect();
   const fx = el("div", { class: `hit-fx tier-${hit.tier}` }, [`+${hit.gain}\u00B0`]);
   fx.setAttribute("aria-hidden", "true");
-  fx.style.left = `${box.left + box.width / 2}px`;
-  fx.style.top = `${box.top - 26}px`;
+  // In the dive the tile is still flying in under his face, so it goes beside him.
+  const tile = document.querySelector<HTMLElement>("#latest:has(.dive-tile)")?.getBoundingClientRect();
+  fx.style.left = `${tile ? tile.right - 48 : box.left + box.width / 2}px`;
+  fx.style.top = `${(tile ?? box).top - 26}px`;
   if (hit.tier === 3) {
     const sparks = 10;
     for (let i = 0; i < sparks; i++) {
@@ -984,7 +992,7 @@ function soloThinking(): boolean {
   return !!r && !r.verdict && r.reply === THINKING;
 }
 
-function showKeeper(verdict: string, reply: string): void {
+function showKeeper(verdict: string, reply: string, question = ""): void {
   const box = document.querySelector<HTMLDivElement>("#keeper");
   if (!box) return;
   const kind = verdict.toLowerCase().replace(/[^a-z]/g, "");
@@ -998,7 +1006,7 @@ function showKeeper(verdict: string, reply: string): void {
   // Reuse the Wick already in the box, so he doesn't snap when the screen re-renders.
   const wick = box.querySelector<HTMLDivElement>(".kwick") ?? el("div", { class: "kwick" });
   ensureWick(wick, { score: null, neutral, focus, size: 40, id: "kw" });
-  box.replaceChildren(wick, el("span", { class: "kbody" }, children));
+  box.replaceChildren(wick, ...(DIVE && question ? [el("span", { class: "kask" }, [question])] : []), el("span", { class: "kbody" }, children));
   box.classList.add("show");
 }
 
@@ -1420,11 +1428,11 @@ function askSolo(text: string): void {
     .map((x) => ({ q: x.question, v: x.verdict }));
   const r: SoloReply = { question: q, verdict: "", reply: THINKING, ...stampAction() };
   sp.replies.unshift(r);
-  showKeeper("", THINKING);
+  showKeeper("", THINKING, q);
   renderSolo();
   askKeeper(httpBase, soloTarget(), q, sp.lang, sp.secretWord?.en, history).then((ans) => {
-    if (ans) { r.verdict = ans.verdict; r.reply = ans.reply; showKeeper(ans.verdict, ans.reply); }
-    else { r.reply = "Wick is quiet right now."; showKeeper("", "Wick is quiet right now."); }
+    if (ans) { r.verdict = ans.verdict; r.reply = ans.reply; showKeeper(ans.verdict, ans.reply, q); }
+    else { r.reply = "Wick is quiet right now."; showKeeper("", "Wick is quiet right now.", q); }
     if (ans) {
       const reaction = reactionForQuestion(q);
       playWickReaction(reaction, q);
@@ -1445,7 +1453,9 @@ function renderSuggest(over: boolean): void {
   const asked = new Set(sp.replies.map((r) => normalize(r.question)));
   const pool: StarterItem[] = dailyStarters(starterSeed(), SUGGEST_POOL)
     .filter((q) => !asked.has(normalize(q.full)));
-  if (pool.length === 0) { box.replaceChildren(); return; }
+  const tried = new Set(sp.guesses.map((g) => normalize(g.word)));
+  const words = DIVE ? GUESS_IDEAS[sp.lang].filter((w) => !tried.has(normalize(w))) : [];
+  if (pool.length === 0 && words.length === 0) { box.replaceChildren(); return; }
 
   const toggle = el("button", {
     class: `suggest-toggle${suggestOpen ? " open" : ""}`,
@@ -1459,7 +1469,7 @@ function renderSuggest(over: boolean): void {
     },
   }, [
     el("span", { class: "suggest-bulb" }, ["\u{1F4A1}"]),
-    el("span", { class: "suggest-toggle-lbl" }, [t("needIdeas")]),
+    el("span", { class: "suggest-toggle-lbl" }, [t(DIVE ? "needIdeasDive" : "needIdeas")]),
     el("span", { class: "suggest-chevron" }, ["\u{25BE}"]),
   ]);
 
@@ -1473,8 +1483,19 @@ function renderSuggest(over: boolean): void {
     shown.push(pool[(start + i) % pool.length]!);
   }
 
+  // Words to try, a fresh four each time the panel opens. A tap guesses one.
+  const tryWord = (w: string): void => {
+    const field = document.querySelector<HTMLInputElement>("#app #grow .field");
+    if (!field) return;
+    field.value = w;
+    document.querySelector<HTMLButtonElement>("#app #grow .send")?.click();
+  };
+  const ideas = Array.from({ length: Math.min(SUGGEST_VISIBLE, words.length) }, (_, i) => words[(suggestOffset + i) % words.length]!);
+
   box.replaceChildren(
     toggle,
+    ...(ideas.length ? [el("div", { class: "suggest-list" }, ideas.map((w) =>
+      el("button", { class: "suggest-chip word-idea", onclick: () => tryWord(w) }, [w])))] : []),
     el("div", { class: "suggest-list" }, shown.map((q) =>
       // Shown localised, SENT in English — see game/starters.ts.
       el("button", {
@@ -1862,6 +1883,7 @@ function screenSolo(): void {
             }, ["Director"])
           : el("span", {}, [""]),
       ]),
+      ...(DIVE ? [el("h1", { id: "dive-title", class: "dive-title" }, t("diveTitle").split("*").map((s, i) => i % 2 ? el("em", {}, [s]) : s))] : []),
       el("div", { id: "hero", class: "hero" }),
       el("div", { id: "latest", class: "latest" }),
       el("div", { id: "keeper", class: "keeper" }),
@@ -1914,6 +1936,19 @@ function renderSolo(): void {
   const latest = sp.guesses[0];
   const over = sp.solved || sp.revealed;
   setBackdropHeat(sp.revealed ? null : bestScore(sp.guesses));
+  // A late answer can land after the player left the round.
+  const diveTitle = document.querySelector<HTMLElement>("#app #dive-title");
+  if (diveTitle) {
+    diveTitle.hidden = over || sp.guesses.length > 0 || sp.replies.length > 0;
+    showDive({
+      over,
+      solved: sp.solved,
+      lang: sp.lang,
+      words: sp.guesses.filter((g) => g.warmth !== null).map((g) => ({
+        word: g.word, rank: g.correct ? 1 : g.rank ?? rankFromScore(g.warmth! * 100), color: scoreColor(g.warmth! * 100),
+      })),
+    });
+  }
   const heroWick = renderHero("#hero", "solo", latest, sp.revealed, false, soloThinking(), sp.reaction?.face ?? null, {
     neutral: !!sp.reaction?.neutral,
     firstGuess: sp.guesses.length === 1,
@@ -1922,6 +1957,10 @@ function renderSolo(): void {
   });
   soloWick = heroWick ?? null;
   const latestEl = document.querySelector<HTMLDivElement>("#latest");
+  // In the dive, one thing under Wick at a time: the last guess, or the last question.
+  const asked = !over && !!sp.replies[0] && (sp.replies[0].seq ?? 0) > (latest?.seq ?? -1);
+  latestEl?.classList.toggle("aside", DIVE && asked);
+  document.querySelector("#keeper")?.classList.toggle("aside", DIVE && !asked);
   if (latestEl) {
     if (sp.solved) {
       // The map goes FIRST. It is the only artifact of ours that nobody else has;
@@ -1957,7 +1996,8 @@ function renderSolo(): void {
       }
       latestEl.classList.toggle("solve-enter", sp.solveFresh);
       latestEl.replaceChildren(
-        el("span", { class: "word" }, [`${t("solvedTitle")} ${t("theWordWas")} "${withGloss(sp.secret, soloAnswerMeaning())}".`]),
+        ...(DIVE ? answerTiles(`${t("solvedTitle")} ${t("theWordWas")}`)
+          : [el("span", { class: "word" }, [`${t("solvedTitle")} ${t("theWordWas")} "${withGloss(sp.secret, soloAnswerMeaning())}".`])]),
         el("div", { class: "row-actions" }, actions),
       );
     } else if (sp.revealed) {
@@ -1992,11 +2032,12 @@ function renderSolo(): void {
         actions.push(el("button", { class: `btn ${hasMap ? "secondary" : "primary"}`, onclick: startPractice }, [t("newWord")]));
       }
       latestEl.replaceChildren(
-        el("span", { class: "word reveal" }, [`${t("theWordWas")} "${withGloss(sp.secret, soloAnswerMeaning())}".`]),
+        ...(DIVE ? answerTiles(t("theWordWas"), " lost")
+          : [el("span", { class: "word reveal" }, [`${t("theWordWas")} "${withGloss(sp.secret, soloAnswerMeaning())}".`])]),
         el("div", { class: "row-actions" }, actions),
       );
     } else {
-      renderLatestChip(latestEl, latest);
+      renderLatestChip(latestEl, latest, DIVE);
     }
   }
   // Input row + give-up button only while the round is live.
@@ -2006,6 +2047,19 @@ function renderSolo(): void {
   renderGiveUpSlot(over);
   renderPersonalityLab();
   renderSoloLog();
+}
+
+/** The answer, one chunky tile per letter. Screen readers get it as one word. */
+function answerTiles(lead: string, look = ""): HTMLElement[] {
+  const letters = el("span", { class: `letters${look}` }, [...sp.secret].map((ch, i) => {
+    const tile = el("span", { class: "letter" }, [ch]);
+    tile.style.setProperty("--i", String(i));
+    return tile;
+  }));
+  letters.setAttribute("role", "img");
+  letters.setAttribute("aria-label", sp.secret);
+  const meaning = soloAnswerMeaning();
+  return [el("span", { class: "word" }, [lead]), letters, ...(meaning ? [el("span", { class: "muted" }, [meaning])] : [])];
 }
 
 /** The first button when a daily is over. A past puzzle leads to today's, until
@@ -2257,7 +2311,7 @@ function talkLine(g: Guess): HTMLElement {
   return slot;
 }
 
-function renderLatestChip(latestEl: HTMLDivElement, latest: Guess | undefined): void {
+function renderLatestChip(latestEl: HTMLDivElement, latest: Guess | undefined, dive = false): void {
   if (!latest) {
     latestEl.replaceChildren(el("span", { class: "muted" }, [t("firstGuessHint")]));
     return;
@@ -2267,10 +2321,20 @@ function renderLatestChip(latestEl: HTMLDivElement, latest: Guess | undefined): 
     return;
   }
   const score = latest.warmth * 100;
-  const chip = el("span", { class: "chip" }, [t("heat." + scoreLabel(score).label)]);
+  // The dive hides the gauge, so the tile carries the rank.
+  const rank = dive && latest.rank != null && latest.rank <= 100 ? `#${latest.rank}  ` : "";
+  const chip = el("span", { class: "chip" }, [rank + t("heat." + scoreLabel(score).label)]);
+  const word = el("span", { class: "word" }, [latest.word]);
+  if (dive) {
+    // It flies in once per guess, not on every redraw.
+    const fresh = latestEl.dataset.tile !== String(latest.seq);
+    latestEl.dataset.tile = String(latest.seq);
+    latestEl.replaceChildren(el("div", { class: `dive-tile${fresh ? " fly" : ""}` }, [word, chip]), signalLine(latest), talkLine(latest));
+    return;
+  }
   chip.style.background = scoreColorA(score, 0.18);
   chip.style.color = scoreColor(score);
-  latestEl.replaceChildren(el("span", { class: "word" }, [latest.word]), chip, signalLine(latest), talkLine(latest));
+  latestEl.replaceChildren(word, chip, signalLine(latest), talkLine(latest));
 }
 
 // ════════════════════════════════════════════════════════════════════════════
