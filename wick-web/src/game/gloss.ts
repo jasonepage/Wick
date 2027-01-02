@@ -80,7 +80,3 @@ export function answerGloss(word: DailyWord | null, lang: Lang): string | null {
   return m && m !== word.en ? m : null;
 }
 
-/** "ocean · 海洋", or just the word when there is no meaning to add. */
-export function withGloss(word: string, meaning: string | null): string {
-  return meaning ? `${word} · ${meaning}` : word;
-}

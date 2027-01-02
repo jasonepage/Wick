@@ -56,7 +56,7 @@ import {
   BAND_KEY, BAND_SCORE, LEAD_KEY, MOMENTUM_KEY, FACEOFF_MS, TIMER_GROW, SIDE_EYE,
   type ClockFix, type RaceFrame, type HeatBand, type Headline, type Outcome, type Stance,
 } from "./game/raceshow.ts";
-import { loadGloss, guessGloss, answerGloss, withGloss } from "./game/gloss.ts";
+import { loadGloss, guessGloss, answerGloss } from "./game/gloss.ts";
 import { playLang, playNative, setPlayNative, canPlayNative, type PlayLang } from "./game/playlang.ts";
 import type { Lang } from "./i18n.ts";
 import { toDataURL as qrToDataURL } from "qrcode";
@@ -75,17 +75,14 @@ function defaultServer(): string {
 }
 const serverBase = new URLSearchParams(location.search).get("server")?.trim() || defaultServer();
 const httpBase = httpBaseFrom(serverBase);
-/** Waiting on review: ?dive plays solo rounds as a dive toward the secret (game/dive.ts). */
-const DIVE = new URLSearchParams(location.search).has("dive");
-if (DIVE) {
-  document.addEventListener("click", (e) => { const w = wordTap(e); if (w) tapGuess(w); });
-  document.addEventListener("pointermove", (e) => {
-    if (e.pointerType !== "mouse") return;
-    const w = wordTap(e);
-    hoverDiveWord(w);
-    document.body.classList.toggle("on-word", !!w);
-  });
-}
+// Solo rounds are a dive toward the secret (game/dive.ts): its floating words can be tapped.
+document.addEventListener("click", (e) => { const w = wordTap(e); if (w) tapGuess(w); });
+document.addEventListener("pointermove", (e) => {
+  if (e.pointerType !== "mouse") return;
+  const w = wordTap(e);
+  hoverDiveWord(w);
+  document.body.classList.toggle("on-word", !!w);
+});
 
 interface Guess {
   word: string;
@@ -1001,7 +998,7 @@ function showKeeper(verdict: string, reply: string, question = ""): void {
   // Reuse the Wick already in the box, so he doesn't snap when the screen re-renders.
   const wick = box.querySelector<HTMLDivElement>(".kwick") ?? el("div", { class: "kwick" });
   ensureWick(wick, { score: null, neutral, focus, size: 40, id: "kw" });
-  box.replaceChildren(wick, ...(DIVE && question ? [el("span", { class: "kask" }, [question])] : []), el("span", { class: "kbody" }, children));
+  box.replaceChildren(wick, ...(question ? [el("span", { class: "kask" }, [question])] : []), el("span", { class: "kbody" }, children));
   box.classList.add("show");
 }
 
@@ -1289,7 +1286,7 @@ function renderSuggest(over: boolean): void {
 
   const pool = questionPool();
   const tried = new Set(sp.guesses.map((g) => normalize(g.word)));
-  const words = DIVE ? GUESS_IDEAS[sp.lang].filter((w) => !tried.has(normalize(w))) : [];
+  const words = GUESS_IDEAS[sp.lang].filter((w) => !tried.has(normalize(w)));
   if (pool.length === 0 && words.length === 0) { box.replaceChildren(); return; }
 
   const toggle = el("button", {
@@ -1304,7 +1301,7 @@ function renderSuggest(over: boolean): void {
     },
   }, [
     el("span", { class: "suggest-bulb" }, ["\u{1F4A1}"]),
-    el("span", { class: "suggest-toggle-lbl" }, [t(DIVE ? "needIdeasDive" : "needIdeas")]),
+    el("span", { class: "suggest-toggle-lbl" }, [t("needIdeasDive")]),
     el("span", { class: "suggest-chevron" }, ["\u{25BE}"]),
   ]);
 
@@ -1711,16 +1708,16 @@ function screenSolo(): void {
             }, ["Director"])
           : el("span", {}, [""]),
       ]),
-      ...(DIVE ? [el("h1", { id: "dive-title", class: "dive-title" }, t("diveTitle").split("*").map((s, i) => i % 2 ? el("em", {}, [s]) : s))] : []),
+      diveTitleEl(),
       el("div", { id: "hero", class: "hero" }),
-      ...(DIVE ? [el("div", { id: "dive-asks", class: "dive-asks" })] : []),
+      el("div", { id: "dive-asks", class: "dive-asks" }),
       el("div", { id: "latest", class: "latest" }),
       el("div", { id: "keeper", class: "keeper" }),
       el("div", { class: "guess-row", id: "grow" }, [
         input,
         el("button", { class: "send", onclick: submit, title: "Guess or ask" }, ["↑"]),
       ]),
-      el("p", { class: "hint" }, [t(DIVE ? "diveTapHint" : "guessOrAskHint")]),
+      el("p", { class: "hint" }, [t("diveTapHint")]),
       el("div", { id: "suggest", class: "suggest" }),
       el("div", { id: "giveup-slot", class: "giveup-slot" }),
       el("div", { id: "personality-lab" }),
@@ -1787,10 +1784,12 @@ function renderSolo(): void {
   });
   soloWick = heroWick ?? null;
   const latestEl = document.querySelector<HTMLDivElement>("#latest");
+  const hint = document.querySelector<HTMLElement>("#app .hint");
+  if (hint) hint.hidden = over;
   // In the dive, one thing under Wick at a time: the last guess, or the last question.
   const asked = !over && !!sp.replies[0] && (sp.replies[0].seq ?? 0) > (latest?.seq ?? -1);
-  latestEl?.classList.toggle("aside", DIVE && asked);
-  document.querySelector("#keeper")?.classList.toggle("aside", DIVE && !asked);
+  latestEl?.classList.toggle("aside", asked);
+  document.querySelector("#keeper")?.classList.toggle("aside", !asked);
   if (latestEl) {
     if (sp.solved) {
       // The map goes FIRST. It is the only artifact of ours that nobody else has;
@@ -1825,8 +1824,7 @@ function renderSolo(): void {
       }
       latestEl.classList.toggle("solve-enter", sp.solveFresh);
       latestEl.replaceChildren(
-        ...(DIVE ? answerTiles(`${t("solvedTitle")} ${t("theWordWas")}`)
-          : [el("span", { class: "word" }, [`${t("solvedTitle")} ${t("theWordWas")} "${withGloss(sp.secret, soloAnswerMeaning())}".`])]),
+        ...answerTiles(`${t("solvedTitle")} ${t("theWordWas")}`),
         el("div", { class: "row-actions" }, actions),
       );
     } else if (sp.revealed) {
@@ -1860,12 +1858,11 @@ function renderSolo(): void {
         actions.push(el("button", { class: `btn ${hasMap ? "secondary" : "primary"}`, onclick: startPractice }, [t("newWord")]));
       }
       latestEl.replaceChildren(
-        ...(DIVE ? answerTiles(t("theWordWas"), " lost")
-          : [el("span", { class: "word reveal" }, [`${t("theWordWas")} "${withGloss(sp.secret, soloAnswerMeaning())}".`])]),
+        ...answerTiles(t("theWordWas"), " lost"),
         el("div", { class: "row-actions" }, actions),
       );
     } else {
-      renderLatestChip(latestEl, latest, DIVE);
+      renderLatestChip(latestEl, latest, true);
     }
   }
   // Input row + give-up button only while the round is live.
@@ -1875,6 +1872,14 @@ function renderSolo(): void {
   renderGiveUpSlot(over);
   renderPersonalityLab();
   renderSoloLog();
+}
+
+/** The big title over the dive. --n is its longest line, so every language fits. */
+function diveTitleEl(): HTMLElement {
+  const parts = t("diveTitle").split("*");
+  const title = el("h1", { id: "dive-title", class: "dive-title" }, parts.map((s, i) => i % 2 ? el("em", {}, [s]) : s));
+  title.style.setProperty("--n", String(Math.max(...parts.map((s) => s.trim().length))));
+  return title;
 }
 
 /** The answer, one chunky tile per letter. Screen readers get it as one word. */

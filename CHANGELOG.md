@@ -10,6 +10,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **The dive (web).** A solo round now flies through a sky of words toward
+  Wick: a warmer guess dashes in, a colder one drops back out. Tap a floating
+  word to guess it, or one of the two questions floating beside him. The
+  floating words are never a daily or practice answer. Always dark, and Reduce
+  Motion shows still frames.
 - **Links to one puzzle (web).** `guesswick.com/1483` opens puzzle #1483
   directly, for a video or a bio link. Today's number works too; a puzzle that
   is not out yet opens the site as usual. When a past puzzle is over, the first
