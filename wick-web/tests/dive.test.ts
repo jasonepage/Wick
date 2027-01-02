@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { GUESS_IDEAS } from "../src/game/guessideas.ts";
-import { closerSlots, depthOf, flight } from "../src/game/dive.ts";
+import { closerSlots, depthOf, flight, wordUnder } from "../src/game/dive.ts";
 
 const w = (word: string, rank: number) => ({ word, rank, color: "#fff" });
 
@@ -40,4 +40,12 @@ test("a frame stamped before the takeoff does not break the flight", () => {
     assert.equal(flight(285, 60, -0.004, slow), 285);
     for (let t = -0.02; t < 4; t += 0.01) assert.ok(Number.isFinite(flight(285, 60, t, slow)));
   }
+});
+
+test("a tap guesses the front word, or the nearest within a fingertip", () => {
+  const at = (word: string, x: number) => ({ word, x, y: 0, w: 40, h: 20 });
+  const field = [at("back", 0), at("front", 10), at("far", 200)];
+  assert.equal(wordUnder(field, 5, 0), "front");
+  assert.equal(wordUnder(field, 228, 0), "far");
+  assert.equal(wordUnder(field, 100, 0), null);
 });

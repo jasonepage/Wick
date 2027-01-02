@@ -40,6 +40,18 @@ const FONT = 'Nunito, "SF Pro Rounded", system-ui, sans-serif';
 const INK: RGB = [10, 6, 24];
 const WHITE: RGB = [255, 255, 255];
 
+/** A word on screen: its middle and its size, in pixels. */
+export interface Spot { word: string; x: number; y: number; w: number; h: number }
+/** The word under a tap: the front one, or the nearest within a fingertip. */
+export function wordUnder(spots: readonly Spot[], x: number, y: number, slack = 12): string | null {
+  let best: string | null = null, near = slack;
+  for (const s of spots) { // drawn back to front, so on a tie the later one wins
+    const d = Math.hypot(Math.max(0, Math.abs(x - s.x) - s.w / 2), Math.max(0, Math.abs(y - s.y) - s.h / 2));
+    if (d <= near) { near = d; best = s.word; }
+  }
+  return best;
+}
+
 /** Distance from the secret: each step is a ratio of ranks, so #40 to #20 is as
  *  long a flight as #4000 to #2000. */
 export function depthOf(rank: number): number { return 26 * Math.log(Math.max(1, rank)); }
@@ -83,6 +95,20 @@ let burstAt = -1e9, flash = 0;
 let title = 1;
 /** Where each close word is now, so the survivors slide when the ring thins. */
 const slots = new Map<number, { x: number; y: number; size: number; a: number }>();
+
+/** The scenery words big enough to read and tap, and the camera they were drawn with. */
+let spots: Spot[] = [];
+let view = { cx: 0, cy: 0, roll: 0, zoom: 1, top: 0, bottom: 0 };
+let hovered: string | null = null;
+
+/** The floating word at this point of the window, if it can be guessed. */
+export function diveWordAt(x: number, y: number): string | null {
+  if (round.over || !document.body.classList.contains("diving") || y < view.top || y > view.bottom) return null;
+  const dx = (x - view.cx) / view.zoom, dy = (y - view.cy) / view.zoom, c = Math.cos(view.roll), s = Math.sin(view.roll);
+  return wordUnder(spots, dx * c + dy * s, dy * c - dx * s);
+}
+/** Light up the word under the mouse. */
+export function hoverDiveWord(word: string | null): void { if (word !== hovered) { hovered = word; kick(); } }
 
 interface Sprite { word: string; d: number; x: number; y: number; sx: number; sy: number; w: number }
 const ROW = 62;
@@ -220,6 +246,9 @@ function frame(now: number): void {
   const typed = new Set(round.words.map((w) => w.word));
   g.save();
   g.translate(cx, cy); g.rotate(roll); g.scale(1 + pop, 1 + pop);
+  spots = [];
+  // Not under the big title, and not in the dark under the controls.
+  view = { cx, cy, roll, zoom: 1 + pop, top: title > 0.5 ? box.top + box.height * 0.45 : 0, bottom: box.bottom - 20 };
   if (atlas) {
     for (const o of sprites) {
       const dz = D - o.d;
@@ -227,6 +256,8 @@ function frame(now: number): void {
       const s = F / dz, h = 1.15 * s, w = (h * o.w) / ROW, x = (o.x * wide - ox) * s, y = (o.y - oy) * s;
       if (Math.abs(x) - w / 2 > W * 0.6 || y + h < -cy - 40 || y - h > H - cy + 40) continue;
       g.globalAlpha = clamp((dz - 1.2) / 3) * clamp(1.25 - dz / 260, 0.25, 1);
+      if (h > 13 && g.globalAlpha > 0.5 && o.word[0] !== "?") spots.push({ word: o.word, x, y, w, h: h * 0.7 });
+      if (o.word === hovered) { g.globalAlpha = 1; g.fillStyle = css(WHITE, 0.22); g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, h, h / 2); g.fill(); }
       g.drawImage(atlas, o.sx, o.sy, o.w, ROW, x - w / 2, y - h / 2, w, h);
     }
   }

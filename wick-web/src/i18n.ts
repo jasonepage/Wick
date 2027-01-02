@@ -624,6 +624,7 @@ export const TABLES: Record<Lang, Record<string, string>> = {
     "makeGuess": "make a guess",
     "oneSec": "one sec",
     "needIdeasDive": "Stuck? Get ideas",
+    "diveTapHint": "Tap a floating word to guess it, or type a word or a question",
     "diveTitle": "Find the *secret word.*",
     "firstGuessHint": "Type your first guess to warm up."
   },
@@ -1224,6 +1225,7 @@ export const TABLES: Record<Lang, Record<string, string>> = {
     "makeGuess": "haz una conjetura",
     "oneSec": "un momento",
     "needIdeasDive": "¿Atascado? Ver ideas",
+    "diveTapHint": "Toca una palabra flotante para probarla, o escribe una palabra o una pregunta",
     "diveTitle": "Encuentra la *palabra secreta.*",
     "firstGuessHint": "Escribe tu primera conjetura para empezar."
   },
@@ -1824,6 +1826,7 @@ export const TABLES: Record<Lang, Record<string, string>> = {
     "makeGuess": "faites une proposition",
     "oneSec": "un instant",
     "needIdeasDive": "Bloqué ? Voir des idées",
+    "diveTapHint": "Touche un mot flottant pour le tenter, ou écris un mot ou une question",
     "diveTitle": "Trouve le *mot secret.*",
     "firstGuessHint": "Tapez votre première proposition pour vous lancer."
   },
@@ -2424,6 +2427,7 @@ export const TABLES: Record<Lang, Record<string, string>> = {
     "makeGuess": "fai un tentativo",
     "oneSec": "un attimo",
     "needIdeasDive": "Bloccato? Ecco qualche idea",
+    "diveTapHint": "Tocca una parola fluttuante per provarla, o scrivi una parola o una domanda",
     "diveTitle": "Trova la *parola segreta.*",
     "firstGuessHint": "Digita il primo tentativo per iniziare."
   },
@@ -3024,6 +3028,7 @@ export const TABLES: Record<Lang, Record<string, string>> = {
     "makeGuess": "rate mal",
     "oneSec": "einen Moment",
     "needIdeasDive": "Keine Idee? Vorschläge ansehen",
+    "diveTapHint": "Tippe auf ein schwebendes Wort, um es zu raten, oder schreib ein Wort oder eine Frage",
     "diveTitle": "Finde das *geheime Wort.*",
     "firstGuessHint": "Gib deinen ersten Tipp ein, um warm zu werden."
   },
@@ -3624,6 +3629,7 @@ export const TABLES: Record<Lang, Record<string, string>> = {
     "makeGuess": "猜一个",
     "oneSec": "稍等",
     "needIdeasDive": "没思路？看看提示",
+    "diveTapHint": "点一下飘动的词来猜，或输入一个词或问题",
     "diveTitle": "找出*秘密词。*",
     "firstGuessHint": "输入第一个猜测来热身吧。"
   }
