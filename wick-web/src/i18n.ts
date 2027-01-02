@@ -649,6 +649,8 @@ export const TABLES: Record<Lang, Record<string, string>> = {
     "ready": "Ready",
     "makeGuess": "make a guess",
     "oneSec": "one sec",
+    "needIdeasDive": "Stuck? Get ideas",
+    "diveTitle": "Find the *secret word.*",
     "firstGuessHint": "Type your first guess to warm up."
   },
   "es": {
@@ -1273,6 +1275,8 @@ export const TABLES: Record<Lang, Record<string, string>> = {
     "ready": "Listo",
     "makeGuess": "haz una conjetura",
     "oneSec": "un momento",
+    "needIdeasDive": "¿Atascado? Ver ideas",
+    "diveTitle": "Encuentra la *palabra secreta.*",
     "firstGuessHint": "Escribe tu primera conjetura para empezar."
   },
   "fr": {
@@ -1897,6 +1901,8 @@ export const TABLES: Record<Lang, Record<string, string>> = {
     "ready": "Prêt",
     "makeGuess": "faites une proposition",
     "oneSec": "un instant",
+    "needIdeasDive": "Bloqué ? Voir des idées",
+    "diveTitle": "Trouve le *mot secret.*",
     "firstGuessHint": "Tapez votre première proposition pour vous lancer."
   },
   "it": {
@@ -2521,6 +2527,8 @@ export const TABLES: Record<Lang, Record<string, string>> = {
     "ready": "Pronto",
     "makeGuess": "fai un tentativo",
     "oneSec": "un attimo",
+    "needIdeasDive": "Bloccato? Ecco qualche idea",
+    "diveTitle": "Trova la *parola segreta.*",
     "firstGuessHint": "Digita il primo tentativo per iniziare."
   },
   "de": {
@@ -3145,6 +3153,8 @@ export const TABLES: Record<Lang, Record<string, string>> = {
     "ready": "Bereit",
     "makeGuess": "rate mal",
     "oneSec": "einen Moment",
+    "needIdeasDive": "Keine Idee? Vorschläge ansehen",
+    "diveTitle": "Finde das *geheime Wort.*",
     "firstGuessHint": "Gib deinen ersten Tipp ein, um warm zu werden."
   },
   "zh": {
@@ -3769,6 +3779,8 @@ export const TABLES: Record<Lang, Record<string, string>> = {
     "ready": "准备好了",
     "makeGuess": "猜一个",
     "oneSec": "稍等",
+    "needIdeasDive": "没思路？看看提示",
+    "diveTitle": "找出*秘密词。*",
     "firstGuessHint": "输入第一个猜测来热身吧。"
   }
 };
